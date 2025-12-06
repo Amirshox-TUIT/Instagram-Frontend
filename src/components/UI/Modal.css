@@ -1,0 +1,73 @@
+.backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  z-index: 1;
+  opacity: 0.4;
+  background-color: rgba(0, 0, 0, 0.75);
+  filter: blur(8px);
+  -webkit-filter: blur(8px);
+}
+
+.modal {
+    /* position: fixed; Bu qolsin */
+    position: fixed;
+
+    /* ESKI CHIZIQ: top: 20vh; OLIB TASHLANADI */
+    /* ESKI CHIZIQ: left: calc(50% - 250px); OLIB TASHLANADI */
+
+    /* YANGI MARKAZLASH QOIDALARI */
+    top: 50%; /* Yuqoridan 50% ga joylashadi */
+    left: 50%; /* Chapdan 50% ga joylashadi */
+    transform: translate(-50%, -50%); /* O'zining o'lchamiga qarab orqaga suriladi */
+
+    /* Biz ShowPostContainer ichidagi kattaroq o'lchamni ishlatamiz. Shuning uchun: */
+    width: 90vw; /* Kengligini oshiramiz, masalan 90% */
+    max-width: 1500px; /* Maksimal kenglik (ShowPostContainer da ishlatilgani) */
+    height: 90vh; /* Balandligi */
+    max-height: 900px; /* Maksimal balandligi */
+
+    background-color: rgb(255, 255, 255);
+    box-sizing: content-box;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    z-index: 3000;
+
+    /* Animatsiyani to'g'rilash */
+    animation: slide-center 300ms ease-out forwards;
+}
+
+@keyframes slide-center {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -60%); /* O'rtadan biroz yuqoridan boshlanadi */
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%); /* Aniq o'rtaga joylashadi */
+    }
+}
+
+@media (max-width: 655px) {
+    .modal {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        left: 0;
+        top: 0;
+        transform: none;
+    }
+}
+    @keyframes slide-down {
+        from {
+            opacity: 0;
+            transform: translateY(-3rem);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
