@@ -1,5 +1,5 @@
 import Home from "./components/pages/Home";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import GlobalStyles from "./components/GlobalStyle";
 import Login from "./components/pages/Login";
 import Signup from "./components/pages/Signup";
@@ -24,7 +24,7 @@ function App() {
     <>
       <GlobalStyles />
       <NotificationContainer />
-      <BrowserRouter>
+      <HashRouter>
         <Routes>
           <Route
             path="/"
@@ -64,7 +64,7 @@ function App() {
             <Route path="/reels" element={<Reels />} />
             <Route path="/mycontents" element={<MyContents />} />
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </>
   );
 }

@@ -343,7 +343,7 @@ function Profile(props) {
                                         />
                                     ) : (
                                         <img
-                                            src={item.image || item.file || "http://localhost:3000/images/defaultpost.jpg"}
+                                            src={item.image || item.file || "https://instagram-frontend-4mkw.onrender.com/images/defaultpost.jpg"}
                                             alt={`Photo by ${profileUser.username}`}
                                             className="postImage"
                                         />
