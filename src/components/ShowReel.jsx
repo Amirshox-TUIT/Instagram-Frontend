@@ -57,7 +57,7 @@ function ShowReel(props) {
 
         try {
             const res = await axiosJWT.get(
-                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/?page=${page}`,
+                `http://134.209.240.171/api/reels/${reelId}/comments/?page=${page}`,
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken }
                 }
@@ -111,7 +111,7 @@ function ShowReel(props) {
         setLikes(prevIsLiked ? prevLikes - 1 : prevLikes + 1);
 
         try {
-            await axiosJWT.post(`https://instagram-backend-e175.onrender.com/api/reels/${reelId}/like/`, null, {
+            await axiosJWT.post(`http://134.209.240.171/api/reels/${reelId}/like/`, null, {
                 headers: { Authorization: "Bearer " + user?.accessToken },
             });
 
@@ -158,7 +158,7 @@ function ShowReel(props) {
             };
 
             const res = await axiosJWT.post(
-                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/`,
+                `http://134.209.240.171/api/reels/${reelId}/comments/`,
                 submitData,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
@@ -208,7 +208,7 @@ function ShowReel(props) {
 
         try {
             await axiosJWT.patch(
-                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/${commentId}/`,
+                `http://134.209.240.171/api/reels/${reelId}/comments/${commentId}/`,
                 { text: editedText.trim() },
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
@@ -238,7 +238,7 @@ function ShowReel(props) {
     const deleteCommentHandler = async (commentId) => {
         try {
             await axiosJWT.delete(
-                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/${commentId}/`,
+                `http://134.209.240.171/api/reels/${reelId}/comments/${commentId}/`,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
                 }

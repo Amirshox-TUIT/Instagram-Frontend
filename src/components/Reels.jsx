@@ -49,7 +49,7 @@ function Reels() {
     const fetchReels = async () => {
         try {
             const res = await axiosJWT.get(
-                "https://instagram-backend-e175.onrender.com/api/reels/",
+                "http://134.209.240.171/api/reels/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -80,7 +80,7 @@ function Reels() {
 
         try {
             await axiosJWT.post(
-                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/like/`,
+                `http://134.209.240.171/api/reels/${reelId}/like/`,
                 null,
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },

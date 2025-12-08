@@ -15,7 +15,7 @@ function Signup() {
         const data = { email, username, password };
 
         try {
-            const response = await axios.post("https://instagram-backend-e175.onrender.com/api/users/register/", data);
+            const response = await axios.post("http://134.209.240.171/api/users/register/", data);
             NotificationManager.success("Registration successful!", "Success", 3000);
 
             // ✅ Register muvaffaqiyatli bo‘lganda verify page’ga email va code bilan yo‘natish

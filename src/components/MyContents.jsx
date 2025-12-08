@@ -58,7 +58,7 @@ function MyContents() {
         setLoading(true);
         try {
             const res = await axiosJWT.get(
-                `https://instagram-backend-e175.onrender.com/api/posts/u/${user?.username}/`,
+                `http://134.209.240.171/api/posts/u/${user?.username}/`,
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );
             const postsData = res.data.results || res.data.data || res.data || [];
@@ -74,7 +74,7 @@ function MyContents() {
     const fetchMyReels = async () => {
         try {
             const res = await axiosJWT.get(
-                `https://instagram-backend-e175.onrender.com/api/reels/u/${user?.username}/`,
+                `http://134.209.240.171/api/reels/u/${user?.username}/`,
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );
             const reelsData = res.data.results || res.data.data || res.data || [];
@@ -88,7 +88,7 @@ function MyContents() {
     const deletePost = async (id) => {
         if (!window.confirm("Delete this post?")) return;
         try {
-            await axiosJWT.delete(`https://instagram-backend-e175.onrender.com/api/posts/${id}/`, {
+            await axiosJWT.delete(`http://134.209.240.171/api/posts/${id}/`, {
                 headers: { Authorization: "Bearer " + user?.accessToken }
             });
             NotificationManager.success("Post deleted", "Success", 2000);
@@ -102,7 +102,7 @@ function MyContents() {
     const deleteReel = async (id) => {
         if (!window.confirm("Delete this reel?")) return;
         try {
-            await axiosJWT.delete(`https://instagram-backend-e175.onrender.com/api/reels/${id}/`, {
+            await axiosJWT.delete(`http://134.209.240.171/api/reels/${id}/`, {
                 headers: { Authorization: "Bearer " + user?.accessToken }
             });
             NotificationManager.success("Reel deleted", "Success", 2000);
@@ -122,7 +122,7 @@ function MyContents() {
         try {
             const endpoint = type === "post" ? `posts/${id}` : `reels/${id}`;
             await axiosJWT.patch(
-                `https://instagram-backend-e175.onrender.com/api/${endpoint}/`,
+                `http://134.209.240.171/api/${endpoint}/`,
                 { [type === "post" ? "caption" : "content"]: editedText.trim() },
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );

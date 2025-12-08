@@ -65,7 +65,7 @@ function VerifyEmail() {
 
         try {
             await axios.post(
-                "https://instagram-backend-e175.onrender.com/api/users/verify/",
+                "http://134.209.240.171/api/users/verify/",
                 { email: email, code: verificationCode }
             );
 

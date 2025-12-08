@@ -77,18 +77,18 @@ function Profile(props) {
     const fetchUserPostsAndReels = useCallback(async () => {
         try {
             const userRes = await axios.get(
-                `https://instagram-backend-e175.onrender.com/api/users/u/${username}/`
+                `http://134.209.240.171/api/users/u/${username}/`
             );
             setProfileUser(userRes.data);
 
             const postsRes = await axiosJWT.get(
-                `https://instagram-backend-e175.onrender.com/api/posts/u/${username}/`
+                `http://134.209.240.171/api/posts/u/${username}/`
             );
             const postsData = postsRes.data.results || postsRes.data.data || postsRes.data || [];
             setPosts(Array.isArray(postsData) ? postsData.sort((p1, p2) => new Date(p2.created_at) - new Date(p1.created_at)) : []);
 
             const reelsRes = await axiosJWT.get(
-                `https://instagram-backend-e175.onrender.com/api/reels/u/${username}/`
+                `http://134.209.240.171/api/reels/u/${username}/`
             );
             const reelsData = reelsRes.data.results || reelsRes.data.data || [];
             setReels(Array.isArray(reelsData) ? reelsData : []);
@@ -118,8 +118,8 @@ function Profile(props) {
         try {
             const isCurrentlyFollowing = followed;
             const endpoint = isCurrentlyFollowing
-                ? `https://instagram-backend-e175.onrender.com/api/users/${profileUser.username}/unfollow/`
-                : `https://instagram-backend-e175.onrender.com/api/users/${profileUser.username}/follow/`;
+                ? `http://134.209.240.171/api/users/${profileUser.username}/unfollow/`
+                : `http://134.209.240.171/api/users/${profileUser.username}/follow/`;
 
             setFollowed(!isCurrentlyFollowing);
             setProfileUser(prev => ({

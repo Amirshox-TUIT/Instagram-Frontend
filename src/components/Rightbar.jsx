@@ -26,7 +26,7 @@
                     Intercept(axiosJWT, user, dispatch);
     
                     const response = await axiosJWT.get(
-                        `https://instagram-backend-e175.onrender.com/api/users/followings/${username}/`
+                        `http://134.209.240.171/api/users/followings/${username}/`
                     );
     
                     // ✅ To'g'ri response parsing
@@ -49,7 +49,7 @@
                 Intercept(axiosJWT, user, dispatch);
     
                 await axiosJWT.put(
-                    `https://instagram-backend-e175.onrender.com/api/users/${followUsername}/unfollow/`
+                    `http://134.209.240.171/api/users/${followUsername}/unfollow/`
                 );
     
                 setFollowings((prev) => prev.filter((f) => f.id !== userId));
@@ -107,7 +107,7 @@
                                                     f.profile_picture?.startsWith('http')
                                                         ? f.profile_picture
                                                         : f.profile_picture
-                                                            ? `https://instagram-backend-e175.onrender.com${f.profile_picture}`
+                                                            ? `http://134.209.240.171${f.profile_picture}`
                                                             : "https://cdn-icons-png.flaticon.com/512/149/149071.png"
                                                 }
                                                 alt={f.username}

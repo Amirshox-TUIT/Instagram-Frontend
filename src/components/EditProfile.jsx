@@ -44,7 +44,7 @@ function EditProfile(props) {
             }
 
             const res = await axiosJWT.put(
-                `https://instagram-backend-e175.onrender.com/api/users/${user.id}/`,
+                `http://134.209.240.171/api/users/${user.id}/`,
                 serverFormData,
                 {
                     headers: {

@@ -58,8 +58,8 @@ function Share(props) {
 
         try {
             const endpoint = contentType === "post"
-                ? "https://instagram-backend-e175.onrender.com/api/posts/create/"
-                : "https://instagram-backend-e175.onrender.com/api/reels/";
+                ? "http://134.209.240.171/api/posts/create/"
+                : "http://134.209.240.171/api/reels/";
 
             const formData = new FormData();
             contentType === "post" ? formData.append('image', file) : formData.append('file', file);

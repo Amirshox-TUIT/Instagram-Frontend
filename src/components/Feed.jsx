@@ -39,7 +39,7 @@ function Feed(props) {
                 Intercept(axiosJWT, user, dispatch);
 
                 const res = await axiosJWT.get(
-                    `https://instagram-backend-e175.onrender.com/api/posts/timeline/?page=${currPage}`
+                    `http://134.209.240.171/api/posts/timeline/?page=${currPage}`
                 );
 
                 // ✅ To'g'ri response parsing

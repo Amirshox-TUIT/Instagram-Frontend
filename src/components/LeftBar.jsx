@@ -28,7 +28,7 @@ function Leftbar({ onChange, setShowAddPost }) {
 
     const logoutHandler = async () => {
         try {
-            await axios.post("https://instagram-backend-e175.onrender.com/api/users/logout/", {
+            await axios.post("http://134.209.240.171/api/users/logout/", {
                 refresh: refreshToken,
             });
         } catch (error) {
