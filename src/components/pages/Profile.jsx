@@ -77,18 +77,18 @@ function Profile(props) {
     const fetchUserPostsAndReels = useCallback(async () => {
         try {
             const userRes = await axios.get(
-                `http://134.209.240.171/api/users/u/${username}/`
+                `https://amirshox.uz/api/users/u/${username}/`
             );
             setProfileUser(userRes.data);
 
             const postsRes = await axiosJWT.get(
-                `http://134.209.240.171/api/posts/u/${username}/`
+                `https://amirshox.uz/api/posts/u/${username}/`
             );
             const postsData = postsRes.data.results || postsRes.data.data || postsRes.data || [];
             setPosts(Array.isArray(postsData) ? postsData.sort((p1, p2) => new Date(p2.created_at) - new Date(p1.created_at)) : []);
 
             const reelsRes = await axiosJWT.get(
-                `http://134.209.240.171/api/reels/u/${username}/`
+                `https://amirshox.uz/api/reels/u/${username}/`
             );
             const reelsData = reelsRes.data.results || reelsRes.data.data || [];
             setReels(Array.isArray(reelsData) ? reelsData : []);
@@ -118,8 +118,8 @@ function Profile(props) {
         try {
             const isCurrentlyFollowing = followed;
             const endpoint = isCurrentlyFollowing
-                ? `http://134.209.240.171/api/users/${profileUser.username}/unfollow/`
-                : `http://134.209.240.171/api/users/${profileUser.username}/follow/`;
+                ? `https://amirshox.uz/api/users/${profileUser.username}/unfollow/`
+                : `https://amirshox.uz/api/users/${profileUser.username}/follow/`;
 
             setFollowed(!isCurrentlyFollowing);
             setProfileUser(prev => ({

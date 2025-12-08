@@ -65,7 +65,7 @@ function VerifyEmail() {
 
         try {
             await axios.post(
-                "http://134.209.240.171/api/users/verify/",
+                "https://amirshox.uz/api/users/verify/",
                 { email: email, code: verificationCode }
             );
 

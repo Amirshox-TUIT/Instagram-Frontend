@@ -44,7 +44,7 @@ function EditProfile(props) {
             }
 
             const res = await axiosJWT.put(
-                `http://134.209.240.171/api/users/${user.id}/`,
+                `https://amirshox.uz/api/users/${user.id}/`,
                 serverFormData,
                 {
                     headers: {

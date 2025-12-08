@@ -16,8 +16,8 @@ function FollowListModal({ listType, username, onClose, axiosJWT, currentUser })
         setError(null);
         try {
             const endpoint = isFollowersList
-                ? `http://134.209.240.171/api/users/followers/${username}/`
-                : `http://134.209.240.171/api/users/followings/${username}/`;
+                ? `https://amirshox.uz/api/users/followers/${username}/`
+                : `https://amirshox.uz/api/users/followings/${username}/`;
 
             const res = await axiosJWT.get(endpoint, {
                 headers: { Authorization: "Bearer " + currentUser.accessToken }
@@ -107,7 +107,7 @@ function FollowListModal({ listType, username, onClose, axiosJWT, currentUser })
                                 >
                                     <UserAvatar
                                         src={userItem.profile_picture
-                                            ? `http://134.209.240.171${userItem.profile_picture}`
+                                            ? `https://amirshox.uz${userItem.profile_picture}`
                                             : "https://cdn-icons-png.flaticon.com/512/149/149071.png"
                                         }
                                         alt={userItem.username}

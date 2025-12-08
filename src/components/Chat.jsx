@@ -91,7 +91,7 @@ function Chat() {
     useEffect(() => {
         const fetchUser = async () => {
             try {
-                const res = await axios.get(`http://134.209.240.171/api/users/u/${username}/`);
+                const res = await axios.get(`https://amirshox.uz/api/users/u/${username}/`);
                 setRecipientUser(res.data);
             } catch (error) {
                 console.error("Error fetching user:", error);
@@ -105,7 +105,7 @@ function Chat() {
         const fetchMessages = async () => {
             try {
                 const res = await axiosJWT.get(
-                    `http://134.209.240.171/api/messages/${username}/`,
+                    `https://amirshox.uz/api/messages/${username}/`,
                     {
                         headers: { Authorization: "Bearer " + currentUser.accessToken },
                     }
@@ -136,7 +136,7 @@ function Chat() {
             }
 
             const res = await axiosJWT.post(
-                `http://134.209.240.171/api/messages/${username}/`,
+                `https://amirshox.uz/api/messages/${username}/`,
                 formData,
                 {
                     headers: {
@@ -182,7 +182,7 @@ function Chat() {
 
         try {
             const res = await axiosJWT.patch(
-                `http://134.209.240.171/api/messages/detail/${messageId}/`,
+                `https://amirshox.uz/api/messages/detail/${messageId}/`,
                 { content: editedText.trim() },
                 {
                     headers: { Authorization: "Bearer " + currentUser.accessToken },
@@ -212,7 +212,7 @@ function Chat() {
 
         try {
             await axiosJWT.delete(
-                `http://134.209.240.171/api/messages/detail/${messageId}/`,
+                `https://amirshox.uz/api/messages/detail/${messageId}/`,
                 {
                     headers: { Authorization: "Bearer " + currentUser.accessToken },
                 }

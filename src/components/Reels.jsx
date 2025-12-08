@@ -49,7 +49,7 @@ function Reels() {
     const fetchReels = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://134.209.240.171/api/reels/",
+                "https://amirshox.uz/api/reels/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -80,7 +80,7 @@ function Reels() {
 
         try {
             await axiosJWT.post(
-                `http://134.209.240.171/api/reels/${reelId}/like/`,
+                `https://amirshox.uz/api/reels/${reelId}/like/`,
                 null,
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },

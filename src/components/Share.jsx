@@ -58,8 +58,8 @@ function Share(props) {
 
         try {
             const endpoint = contentType === "post"
-                ? "http://134.209.240.171/api/posts/create/"
-                : "http://134.209.240.171/api/reels/";
+                ? "https://amirshox.uz/api/posts/create/"
+                : "https://amirshox.uz/api/reels/";
 
             const formData = new FormData();
             contentType === "post" ? formData.append('image', file) : formData.append('file', file);

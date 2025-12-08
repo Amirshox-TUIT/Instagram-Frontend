@@ -37,7 +37,7 @@ function MyChats() {
     const fetchChats = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://134.209.240.171/api/messages/",
+                "https://amirshox.uz/api/messages/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -54,7 +54,7 @@ function MyChats() {
     const fetchUnreadCount = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://134.209.240.171/api/messages/unread-count/",
+                "https://amirshox.uz/api/messages/unread-count/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }

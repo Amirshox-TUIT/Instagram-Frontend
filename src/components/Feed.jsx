@@ -39,7 +39,7 @@ function Feed(props) {
                 Intercept(axiosJWT, user, dispatch);
 
                 const res = await axiosJWT.get(
-                    `http://134.209.240.171/api/posts/timeline/?page=${currPage}`
+                    `https://amirshox.uz/api/posts/timeline/?page=${currPage}`
                 );
 
                 // ✅ To'g'ri response parsing

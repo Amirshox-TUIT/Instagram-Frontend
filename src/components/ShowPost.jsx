@@ -54,7 +54,7 @@ function ShowPost(props) {
 
             try {
                 const res = await axios.get(
-                    `http://134.209.240.171/api/posts/comments/${postId}/`
+                    `https://amirshox.uz/api/posts/comments/${postId}/`
                 );
                 setComments(res.data.data || res.data || []);
             } catch (error) {
@@ -80,7 +80,7 @@ function ShowPost(props) {
         setLikes(prevIsLiked ? prevLikes - 1 : prevLikes + 1);
 
         try {
-            await axiosJWT.post(`http://134.209.240.171/api/posts/${postId}/like/`, null, {
+            await axiosJWT.post(`https://amirshox.uz/api/posts/${postId}/like/`, null, {
                 headers: { Authorization: "Bearer " + user?.accessToken },
             });
 
@@ -122,7 +122,7 @@ function ShowPost(props) {
             };
 
             const res = await axiosJWT.post(
-                "http://134.209.240.171/api/posts/comments/",
+                "https://amirshox.uz/api/posts/comments/",
                 submitData,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
@@ -165,7 +165,7 @@ function ShowPost(props) {
 
         try {
             const res = await axiosJWT.patch(
-                `http://134.209.240.171/api/posts/comments/update/${commentId}/`,
+                `https://amirshox.uz/api/posts/comments/update/${commentId}/`,
                 { text: editedText.trim() },
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
@@ -192,7 +192,7 @@ function ShowPost(props) {
     const deleteCommentHandler = async (commentId) => {
         try {
             await axiosJWT.delete(
-                `http://134.209.240.171/api/posts/comments/delete/${commentId}/`,
+                `https://amirshox.uz/api/posts/comments/delete/${commentId}/`,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
                 }

@@ -4,7 +4,7 @@ import axios from "axios";
 const Intercept = (instance, user, dispatch) => {
     const refreshToken = async () => {
         try {
-            const res = await axios.post("http://134.209.240.171/api/refresh/", {
+            const res = await axios.post("https://amirshox.uz/api/refresh/", {
                 refresh: user?.refresh || user?.refreshToken,
             });
 

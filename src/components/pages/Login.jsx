@@ -32,7 +32,7 @@ function Login() {
         setLoading(true);
 
         try {
-            const res = await axios.post("http://134.209.240.171/api/users/login/", {
+            const res = await axios.post("https://amirshox.uz/api/users/login/", {
                 username: username.current.value,
                 password: password.current.value,
             });
