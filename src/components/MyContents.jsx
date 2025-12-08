@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
 import styled from "styled-components";
-import { useNavigate } from "react-router-dom";
 import { FiMoreVertical, FiEdit2, FiTrash2, FiImage, FiVideo, FiPlus } from "react-icons/fi";
 import { AiFillHeart } from "react-icons/ai";
 import { FiMessageCircle } from "react-icons/fi";
@@ -27,14 +26,13 @@ function MyContents() {
     const [editedText, setEditedText] = useState("");
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [selectedContent, setSelectedContent] = useState(null);
-    const [contentType, setContentType] = useState(null); // 'post' or 'reel'
+    const [contentType, setContentType] = useState(null);
     const [showContentModal, setShowContentModal] = useState(false);
 
     const menuRef = useRef(null);
     const axiosJWT = axios.create();
     Intercept(axiosJWT, user, dispatch);
 
-    // ✅ Click outside to close menu
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -51,7 +49,6 @@ function MyContents() {
         };
     }, [showMenu]);
 
-    // ✅ Fetch both posts and reels on mount
     useEffect(() => {
         fetchMyPosts();
         fetchMyReels();
@@ -61,12 +58,14 @@ function MyContents() {
         setLoading(true);
         try {
             const res = await axiosJWT.get(
-                `http://localhost:8000/api/posts/u/${user?.username}/`,
+                `https://instagram-backend-e175.onrender.com/api/posts/u/${user?.username}/`,
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );
-            setPosts(res.data.data || res.data.results || res.data || []);
+            const postsData = res.data.results || res.data.data || res.data || [];
+            setPosts(Array.isArray(postsData) ? postsData : []);
         } catch (error) {
             console.error("Error fetching posts:", error);
+            setPosts([]);
         } finally {
             setLoading(false);
         }
@@ -75,24 +74,26 @@ function MyContents() {
     const fetchMyReels = async () => {
         try {
             const res = await axiosJWT.get(
-                `http://localhost:8000/api/reels/u/${user?.username}/`,
+                `https://instagram-backend-e175.onrender.com/api/reels/u/${user?.username}/`,
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );
-            setReels(res.data.data || res.data.results || res.data || []);
+            const reelsData = res.data.results || res.data.data || res.data || [];
+            setReels(Array.isArray(reelsData) ? reelsData : []);
         } catch (error) {
             console.error("Error fetching reels:", error);
+            setReels([]);
         }
     };
 
     const deletePost = async (id) => {
         if (!window.confirm("Delete this post?")) return;
         try {
-            await axiosJWT.delete(`http://localhost:8000/api/posts/${id}/`, {
+            await axiosJWT.delete(`https://instagram-backend-e175.onrender.com/api/posts/${id}/`, {
                 headers: { Authorization: "Bearer " + user?.accessToken }
             });
             NotificationManager.success("Post deleted", "Success", 2000);
             setShowMenu(null);
-            fetchMyPosts();
+            setPosts(prev => prev.filter(p => p.id !== id));
         } catch (error) {
             NotificationManager.error("Failed to delete", "Error", 3000);
         }
@@ -101,29 +102,42 @@ function MyContents() {
     const deleteReel = async (id) => {
         if (!window.confirm("Delete this reel?")) return;
         try {
-            await axiosJWT.delete(`http://localhost:8000/api/reels/${id}/`, {
+            await axiosJWT.delete(`https://instagram-backend-e175.onrender.com/api/reels/${id}/`, {
                 headers: { Authorization: "Bearer " + user?.accessToken }
             });
             NotificationManager.success("Reel deleted", "Success", 2000);
             setShowMenu(null);
-            fetchMyReels();
+            setReels(prev => prev.filter(r => r.id !== id));
         } catch (error) {
             NotificationManager.error("Failed to delete", "Error", 3000);
         }
     };
 
     const updateContent = async (id, type) => {
+        if (!editedText.trim()) {
+            NotificationManager.warning("Content cannot be empty", "Warning", 2000);
+            return;
+        }
+
         try {
             const endpoint = type === "post" ? `posts/${id}` : `reels/${id}`;
             await axiosJWT.patch(
-                `http://localhost:8000/api/${endpoint}/`,
+                `https://instagram-backend-e175.onrender.com/api/${endpoint}/`,
                 { [type === "post" ? "caption" : "content"]: editedText.trim() },
                 { headers: { Authorization: "Bearer " + user?.accessToken } }
             );
+
+            const newText = editedText.trim();
+            if (type === "post") {
+                setPosts(prev => prev.map(p => p.id === id ? { ...p, caption: newText } : p));
+            } else {
+                setReels(prev => prev.map(r => r.id === id ? { ...r, content: newText } : r));
+            }
+
             NotificationManager.success("Updated successfully", "Success", 2000);
             setEditingContent(null);
             setEditedText("");
-            type === "post" ? fetchMyPosts() : fetchMyReels();
+
         } catch (error) {
             NotificationManager.error("Failed to update", "Error", 3000);
         }
@@ -146,10 +160,36 @@ function MyContents() {
     };
 
     const renderPosts = () => (
-        <InstagramGrid>
+        <ContentGrid>
             {posts.map((post) => (
-                <GridItem key={post.id}>
-                    <MediaContainer onClick={() => handleMediaClick(post, 'post')}>
+                <GridCard key={post.id}>
+                    <MenuWrapper ref={showMenu === post.id ? menuRef : null}>
+                        <MenuTrigger onClick={(e) => {
+                            e.stopPropagation();
+                            setShowMenu(showMenu === post.id ? null : post.id);
+                        }}>
+                            <FiMoreVertical size={20} />
+                        </MenuTrigger>
+
+                        {showMenu === post.id && (
+                            <MenuDropdown>
+                                <MenuOption onClick={() => {
+                                    setEditingContent(post.id);
+                                    setEditedText(post.caption || "");
+                                    setShowMenu(null);
+                                }}>
+                                    <FiEdit2 size={16} />
+                                    <span>Edit</span>
+                                </MenuOption>
+                                <MenuOption className="danger" onClick={() => deletePost(post.id)}>
+                                    <FiTrash2 size={16} />
+                                    <span>Delete</span>
+                                </MenuOption>
+                            </MenuDropdown>
+                        )}
+                    </MenuWrapper>
+
+                    <MediaWrapper onClick={() => handleMediaClick(post, 'post')}>
                         {isVideo(post.image) ? (
                             <video src={post.image} />
                         ) : (
@@ -157,180 +197,183 @@ function MyContents() {
                         )}
                         <HoverOverlay>
                             <StatItem>
-                                <AiFillHeart size={20} />
+                                <AiFillHeart size={22} />
                                 <span>{post.likes_count || 0}</span>
                             </StatItem>
                             <StatItem>
-                                <FiMessageCircle size={20} />
+                                <FiMessageCircle size={22} />
                                 <span>{post.comments_count || 0}</span>
                             </StatItem>
                         </HoverOverlay>
-                    </MediaContainer>
+                    </MediaWrapper>
 
-                    <ContentInfo>
+                    <CardFooter>
                         {editingContent === post.id ? (
-                            <EditContainer>
-                                <EditInput
+                            <EditWrapper>
+                                <EditTextarea
                                     value={editedText}
                                     onChange={(e) => setEditedText(e.target.value)}
                                     autoFocus
+                                    rows={2}
                                 />
-                                <EditActions>
-                                    <SaveBtn onClick={() => updateContent(post.id, "post")}>Save</SaveBtn>
-                                    <CancelBtn onClick={() => { setEditingContent(null); setEditedText(""); }}>Cancel</CancelBtn>
-                                </EditActions>
-                            </EditContainer>
-                        ) : (
-                            <>
-                                <CaptionText>{post.caption || "No caption"}</CaptionText>
-                                <MenuContainer ref={showMenu === post.id ? menuRef : null}>
-                                    <MenuButton onClick={(e) => {
-                                        e.stopPropagation();
-                                        setShowMenu(showMenu === post.id ? null : post.id);
+                                <EditButtons>
+                                    <SaveButton onClick={() => updateContent(post.id, "post")}>
+                                        Save
+                                    </SaveButton>
+                                    <CancelButton onClick={() => {
+                                        setEditingContent(null);
+                                        setEditedText("");
                                     }}>
-                                        <FiMoreVertical size={18} />
-                                    </MenuButton>
-
-                                    {showMenu === post.id && (
-                                        <DropdownMenu>
-                                            <MenuItem onClick={() => {
-                                                setEditingContent(post.id);
-                                                setEditedText(post.caption || "");
-                                                setShowMenu(null);
-                                            }}>
-                                                <FiEdit2 size={16} /> Edit
-                                            </MenuItem>
-                                            <MenuItem className="delete" onClick={() => deletePost(post.id)}>
-                                                <FiTrash2 size={16} /> Delete
-                                            </MenuItem>
-                                        </DropdownMenu>
-                                    )}
-                                </MenuContainer>
-                            </>
+                                        Cancel
+                                    </CancelButton>
+                                </EditButtons>
+                            </EditWrapper>
+                        ) : (
+                            <CaptionText>{post.caption || "No caption"}</CaptionText>
                         )}
-                        <TimeStamp>{format(post.created_at)}</TimeStamp>
-                    </ContentInfo>
-                </GridItem>
+                        <TimeText>{format(post.created_at)}</TimeText>
+                    </CardFooter>
+                </GridCard>
             ))}
-        </InstagramGrid>
+        </ContentGrid>
     );
 
     const renderReels = () => (
-        <InstagramGrid>
+        <ContentGrid>
             {reels.map((reel) => (
-                <GridItem key={reel.id}>
-                    <MediaContainer onClick={() => handleMediaClick(reel, 'reel')}>
+                <GridCard key={reel.id}>
+                    <MenuWrapper ref={showMenu === reel.id ? menuRef : null}>
+                        <MenuTrigger onClick={(e) => {
+                            e.stopPropagation();
+                            setShowMenu(showMenu === reel.id ? null : reel.id);
+                        }}>
+                            <FiMoreVertical size={20} />
+                        </MenuTrigger>
+
+                        {showMenu === reel.id && (
+                            <MenuDropdown>
+                                <MenuOption onClick={() => {
+                                    setEditingContent(reel.id);
+                                    setEditedText(reel.content || "");
+                                    setShowMenu(null);
+                                }}>
+                                    <FiEdit2 size={16} />
+                                    <span>Edit</span>
+                                </MenuOption>
+                                <MenuOption className="danger" onClick={() => deleteReel(reel.id)}>
+                                    <FiTrash2 size={16} />
+                                    <span>Delete</span>
+                                </MenuOption>
+                            </MenuDropdown>
+                        )}
+                    </MenuWrapper>
+
+                    <MediaWrapper onClick={() => handleMediaClick(reel, 'reel')}>
                         <video src={reel.file} />
                         <ReelBadge>
                             <FiVideo size={16} />
                         </ReelBadge>
                         <HoverOverlay>
                             <StatItem>
-                                <AiFillHeart size={20} />
+                                <AiFillHeart size={22} />
                                 <span>{reel.likes_count || 0}</span>
                             </StatItem>
                             <StatItem>
-                                <FiMessageCircle size={20} />
+                                <FiMessageCircle size={22} />
                                 <span>{reel.comments_count || 0}</span>
                             </StatItem>
                         </HoverOverlay>
-                    </MediaContainer>
+                    </MediaWrapper>
 
-                    <ContentInfo>
+                    <CardFooter>
                         {editingContent === reel.id ? (
-                            <EditContainer>
-                                <EditInput
+                            <EditWrapper>
+                                <EditTextarea
                                     value={editedText}
                                     onChange={(e) => setEditedText(e.target.value)}
                                     autoFocus
+                                    rows={2}
                                 />
-                                <EditActions>
-                                    <SaveBtn onClick={() => updateContent(reel.id, "reel")}>Save</SaveBtn>
-                                    <CancelBtn onClick={() => { setEditingContent(null); setEditedText(""); }}>Cancel</CancelBtn>
-                                </EditActions>
-                            </EditContainer>
-                        ) : (
-                            <>
-                                <CaptionText>{reel.content || "No description"}</CaptionText>
-                                <MenuContainer ref={showMenu === reel.id ? menuRef : null}>
-                                    <MenuButton onClick={(e) => {
-                                        e.stopPropagation();
-                                        setShowMenu(showMenu === reel.id ? null : reel.id);
+                                <EditButtons>
+                                    <SaveButton onClick={() => updateContent(reel.id, "reel")}>
+                                        Save
+                                    </SaveButton>
+                                    <CancelButton onClick={() => {
+                                        setEditingContent(null);
+                                        setEditedText("");
                                     }}>
-                                        <FiMoreVertical size={18} />
-                                    </MenuButton>
-
-                                    {showMenu === reel.id && (
-                                        <DropdownMenu>
-                                            <MenuItem onClick={() => {
-                                                setEditingContent(reel.id);
-                                                setEditedText(reel.content || "");
-                                                setShowMenu(null);
-                                            }}>
-                                                <FiEdit2 size={16} /> Edit
-                                            </MenuItem>
-                                            <MenuItem className="delete" onClick={() => deleteReel(reel.id)}>
-                                                <FiTrash2 size={16} /> Delete
-                                            </MenuItem>
-                                        </DropdownMenu>
-                                    )}
-                                </MenuContainer>
-                            </>
+                                        Cancel
+                                    </CancelButton>
+                                </EditButtons>
+                            </EditWrapper>
+                        ) : (
+                            <CaptionText>{reel.content || "No description"}</CaptionText>
                         )}
-                        <TimeStamp>{format(reel.created_at)}</TimeStamp>
-                    </ContentInfo>
-                </GridItem>
+                        <TimeText>{format(reel.created_at)}</TimeText>
+                    </CardFooter>
+                </GridCard>
             ))}
-        </InstagramGrid>
+        </ContentGrid>
     );
 
     const currentData = activeTab === "posts" ? posts : reels;
 
     return (
-        <Wrapper>
+        <PageWrapper>
             <Topbar onChange={() => {}} />
             <Leftbar setShowAddPost={() => setShowCreateModal(true)} onChange={() => {}} />
-            <Main>
-                <Container>
-                    <PageHeader>
-                        <Title>My Content</Title>
-                        <CreateButton onClick={() => setShowCreateModal(true)}>
-                            <FiPlus size={20} /> Create New
-                        </CreateButton>
-                    </PageHeader>
 
-                    <TabsContainer>
-                        <TabButton active={activeTab === "posts"} onClick={() => setActiveTab("posts")}>
+            <MainContainer>
+                <ContentContainer>
+                    <HeaderSection>
+                        <PageTitle>My Content</PageTitle>
+                        <CreateBtn onClick={() => setShowCreateModal(true)}>
+                            <FiPlus size={20} />
+                            <span>Create New</span>
+                        </CreateBtn>
+                    </HeaderSection>
+
+                    <TabSection>
+                        <TabButton
+                            active={activeTab === "posts"}
+                            onClick={() => setActiveTab("posts")}
+                        >
                             <FiImage size={20} />
                             <span>Posts</span>
-                            <Count>{posts.length}</Count>
+                            <TabCount>{posts.length}</TabCount>
                         </TabButton>
-                        <TabButton active={activeTab === "reels"} onClick={() => setActiveTab("reels")}>
+                        <TabButton
+                            active={activeTab === "reels"}
+                            onClick={() => setActiveTab("reels")}
+                        >
                             <FiVideo size={20} />
                             <span>Reels</span>
-                            <Count>{reels.length}</Count>
+                            <TabCount>{reels.length}</TabCount>
                         </TabButton>
-                    </TabsContainer>
+                    </TabSection>
 
                     {loading ? (
-                        <LoadingContainer>
-                            <Spinner />
+                        <LoadingState>
+                            <LoadingSpinner />
                             <LoadingText>Loading your content...</LoadingText>
-                        </LoadingContainer>
+                        </LoadingState>
                     ) : currentData.length === 0 ? (
                         <EmptyState>
                             {activeTab === "posts" ? <FiImage size={80} /> : <FiVideo size={80} />}
                             <EmptyTitle>No {activeTab} yet</EmptyTitle>
-                            <EmptyDescription>Share your first {activeTab === "posts" ? "post" : "reel"} with the world</EmptyDescription>
-                            <EmptyButton onClick={() => setShowCreateModal(true)}>
-                                <FiPlus size={18} /> Create {activeTab === "posts" ? "Post" : "Reel"}
-                            </EmptyButton>
+                            <EmptyDesc>
+                                Share your first {activeTab === "posts" ? "post" : "reel"} with the world
+                            </EmptyDesc>
+                            <CreateEmptyBtn onClick={() => setShowCreateModal(true)}>
+                                <FiPlus size={20} />
+                                Create {activeTab === "posts" ? "Post" : "Reel"}
+                            </CreateEmptyBtn>
                         </EmptyState>
                     ) : (
                         activeTab === "posts" ? renderPosts() : renderReels()
                     )}
-                </Container>
-            </Main>
+                </ContentContainer>
+            </MainContainer>
 
             {showCreateModal && (
                 <Modal onClose={() => setShowCreateModal(false)}>
@@ -344,13 +387,37 @@ function MyContents() {
             {showContentModal && selectedContent && (
                 <Modal onClose={() => setShowContentModal(false)}>
                     {contentType === 'post' ? (
-                        <ShowPost post={selectedContent} onPostUpdate={fetchMyPosts} />
+                        <ShowPost
+                            post={selectedContent}
+                            onPostUpdate={(postId, isLiked, likesCount) => {
+                                setPosts(posts.map(p =>
+                                    p.id === postId ? {...p, is_liked: isLiked, likes_count: likesCount} : p
+                                ));
+                            }}
+                            newComment={() => {
+                                setPosts(posts.map(p =>
+                                    p.id === selectedContent.id ? {...p, comments_count: (p.comments_count || 0) + 1} : p
+                                ));
+                            }}
+                        />
                     ) : (
-                        <ShowReel reel={selectedContent} onReelUpdate={fetchMyReels} />
+                        <ShowReel
+                            reel={selectedContent}
+                            onReelUpdate={(reelId, isLiked, likesCount) => {
+                                setReels(reels.map(r =>
+                                    r.id === reelId ? {...r, is_liked: isLiked, likes_count: likesCount} : r
+                                ));
+                            }}
+                            newComment={() => {
+                                setReels(reels.map(r =>
+                                    r.id === selectedContent.id ? {...r, comments_count: (r.comments_count || 0) + 1} : r
+                                ));
+                            }}
+                        />
                     )}
                 </Modal>
             )}
-        </Wrapper>
+        </PageWrapper>
     );
 }
 
@@ -358,18 +425,15 @@ function MyContents() {
 // STYLED COMPONENTS
 // =========================================================================
 
-const Wrapper = styled.div`
-    display: flex;
-    flex-direction: column;
+const PageWrapper = styled.div`
     min-height: 100vh;
     background: #fafafa;
 `;
 
-const Main = styled.div`
+const MainContainer = styled.div`
     margin-left: 250px;
     margin-top: 50px;
-    padding: 30px 20px;
-    min-height: calc(100vh - 50px);
+    padding: 40px 20px;
     display: flex;
     justify-content: center;
 
@@ -379,71 +443,69 @@ const Main = styled.div`
 
     @media (max-width: 655px) {
         margin-left: 0;
-        padding: 20px 4px;
+        padding: 24px 4px;
     }
 `;
 
-const Container = styled.div`
+const ContentContainer = styled.div`
     max-width: 935px;
-    margin: 0 auto;
+    width: 100%;
 `;
 
-const PageHeader = styled.div`
+const HeaderSection = styled.div`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 40px;
+    margin-bottom: 48px;
 
     @media (max-width: 655px) {
-        margin-bottom: 24px;
+        margin-bottom: 32px;
     }
 `;
 
-const Title = styled.h1`
-    font-size: 28px;
+const PageTitle = styled.h1`
+    font-size: 32px;
     font-weight: 300;
     color: #262626;
     margin: 0;
 
     @media (max-width: 655px) {
-        font-size: 22px;
+        font-size: 24px;
     }
 `;
 
-const CreateButton = styled.button`
+const CreateBtn = styled.button`
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 20px;
+    gap: 10px;
+    padding: 12px 24px;
     background: #0095f6;
     color: white;
     border: none;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
 
     &:hover {
         background: #1877f2;
+        transform: translateY(-1px);
     }
 
     @media (max-width: 655px) {
-        padding: 8px 16px;
-        font-size: 13px;
+        padding: 10px 20px;
 
-        svg {
-            width: 18px;
-            height: 18px;
+        span {
+            display: none;
         }
     }
 `;
 
-const TabsContainer = styled.div`
+const TabSection = styled.div`
     display: flex;
-    gap: 0;
     border-top: 1px solid #dbdbdb;
-    margin-bottom: 28px;
+    margin-bottom: 32px;
 `;
 
 const TabButton = styled.button`
@@ -451,62 +513,71 @@ const TabButton = styled.button`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 16px 12px;
+    gap: 10px;
+    padding: 18px 12px;
     background: none;
     border: none;
     border-top: 2px solid ${props => props.active ? '#262626' : 'transparent'};
     color: ${props => props.active ? '#262626' : '#8e8e8e'};
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    letter-spacing: 1px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
     cursor: pointer;
-    transition: all 0.2s;
     margin-top: -1px;
+    transition: all 0.2s;
+
+    &:hover {
+        color: #262626;
+        border-top-color: ${props => props.active ? '#262626' : '#dbdbdb'};
+    }
 
     span {
         @media (max-width: 480px) {
             display: none;
         }
     }
-
-    &:hover {
-        color: #262626;
-        border-top-color: ${props => props.active ? '#262626' : '#dbdbdb'};
-    }
 `;
 
-const Count = styled.span`
+const TabCount = styled.span`
+    font-size: 13px;
     font-weight: 600;
-    font-size: 12px;
 `;
 
-const InstagramGrid = styled.div`
+const ContentGrid = styled.div`
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 28px;
 
     @media (max-width: 735px) {
-        gap: 3px;
+        gap: 4px;
     }
 `;
 
-const GridItem = styled.div`
-    display: flex;
-    flex-direction: column;
+const GridCard = styled.div`
+    position: relative;
     background: white;
-    border: 1px solid #dbdbdb;
-    border-radius: 3px;
+    border-radius: 8px;
     overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s;
+
+    &:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transform: translateY(-2px);
+    }
 
     @media (max-width: 735px) {
-        border: none;
         border-radius: 0;
+        box-shadow: none;
+
+        &:hover {
+            transform: none;
+        }
     }
 `;
 
-const MediaContainer = styled.div`
+const MediaWrapper = styled.div`
     position: relative;
     padding-top: 100%;
     cursor: pointer;
@@ -526,14 +597,16 @@ const MediaContainer = styled.div`
 const ReelBadge = styled.div`
     position: absolute;
     top: 12px;
-    right: 12px;
-    background: rgba(0, 0, 0, 0.6);
+    left: 12px;
+    background: rgba(0, 0, 0, 0.7);
     color: white;
-    padding: 6px 8px;
-    border-radius: 4px;
+    padding: 6px 10px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     z-index: 2;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
 `;
 
 const HoverOverlay = styled.div`
@@ -542,15 +615,15 @@ const HoverOverlay = styled.div`
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.4);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 30px;
+    gap: 32px;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity 0.3s;
 
-    ${MediaContainer}:hover & {
+    ${MediaWrapper}:hover & {
         opacity: 1;
     }
 `;
@@ -560,107 +633,128 @@ const StatItem = styled.div`
     align-items: center;
     gap: 8px;
     color: white;
-    font-weight: 600;
+    font-weight: 700;
     font-size: 16px;
 `;
 
-const ContentInfo = styled.div`
-    padding: 12px;
-    position: relative;
+const CardFooter = styled.div`
+    padding: 14px 16px;
+    background: white;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 8px;
 `;
 
 const CaptionText = styled.p`
+    flex: 1;
     font-size: 14px;
     color: #262626;
+    line-height: 1.5;
     margin: 0;
-    padding-right: 30px;
-    line-height: 1.4;
     word-wrap: break-word;
     overflow-wrap: break-word;
-    white-space: pre-wrap;
 `;
 
-const MenuContainer = styled.div`
+const MenuWrapper = styled.div`
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
 `;
 
-const MenuButton = styled.button`
-    background: none;
+const MenuTrigger = styled.button`
+    background: rgba(255, 255, 255, 0.9);
     border: none;
     cursor: pointer;
-    padding: 4px;
+    padding: 6px;
     color: #262626;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.2s;
+    border-radius: 50%;
+    transition: background 0.2s, box-shadow 0.2s;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(4px);
 
     &:hover {
-        opacity: 0.6;
+        background: white;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     }
 `;
 
-const DropdownMenu = styled.div`
+const MenuDropdown = styled.div`
     position: absolute;
-    top: 100%;
+    top: calc(100% + 8px);
     right: 0;
-    margin-top: 4px;
     background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     overflow: hidden;
-    z-index: 1000;
-    min-width: 150px;
+    z-index: 9999;
+    min-width: 180px;
+    animation: fadeIn 0.2s;
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
 `;
 
-const MenuItem = styled.button`
+const MenuOption = styled.button`
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 12px 16px;
+    padding: 14px 18px;
     border: none;
     background: white;
     color: #262626;
     font-size: 14px;
-    font-weight: 400;
+    font-weight: 500;
     cursor: pointer;
     text-align: left;
-    transition: background 0.2s;
+    transition: all 0.2s;
 
     &:hover {
         background: #fafafa;
     }
 
-    &.delete {
+    &.danger {
         color: #ed4956;
 
         &:hover {
-            background: #ffebee;
+            background: #fff5f5;
         }
+    }
+
+    svg {
+        flex-shrink: 0;
     }
 `;
 
-const EditContainer = styled.div`
+const EditWrapper = styled.div`
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    z-index: 300;
+    gap: 10px;
 `;
 
-const EditInput = styled.input`
+const EditTextarea = styled.textarea`
     width: 100%;
-    padding: 8px 12px;
-    border: 1px solid #dbdbdb;
-    border-radius: 6px;
+    padding: 10px 12px;
+    border: 1.5px solid #dbdbdb;
+    border-radius: 8px;
     font-size: 14px;
     font-family: inherit;
+    resize: vertical;
+    min-height: 60px;
+    transition: border-color 0.2s;
 
     &:focus {
         outline: none;
@@ -668,14 +762,14 @@ const EditInput = styled.input`
     }
 `;
 
-const EditActions = styled.div`
+const EditButtons = styled.div`
     display: flex;
     gap: 8px;
 `;
 
-const SaveBtn = styled.button`
+const SaveButton = styled.button`
     flex: 1;
-    padding: 6px 16px;
+    padding: 8px 16px;
     border: none;
     border-radius: 6px;
     background: #0095f6;
@@ -683,15 +777,16 @@ const SaveBtn = styled.button`
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    transition: all 0.2s;
 
     &:hover {
         background: #1877f2;
     }
 `;
 
-const CancelBtn = styled.button`
+const CancelButton = styled.button`
     flex: 1;
-    padding: 6px 16px;
+    padding: 8px 16px;
     border: 1px solid #dbdbdb;
     border-radius: 6px;
     background: white;
@@ -699,31 +794,33 @@ const CancelBtn = styled.button`
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    transition: all 0.2s;
 
     &:hover {
         background: #fafafa;
     }
 `;
 
-const TimeStamp = styled.span`
+const TimeText = styled.span`
     font-size: 11px;
     color: #8e8e8e;
     text-transform: uppercase;
+    letter-spacing: 0.3px;
 `;
 
-const LoadingContainer = styled.div`
+const LoadingState = styled.div`
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 80px 20px;
+    padding: 100px 20px;
 `;
 
-const Spinner = styled.div`
-    width: 40px;
-    height: 40px;
-    border: 3px solid #f3f3f3;
-    border-top: 3px solid #0095f6;
+const LoadingSpinner = styled.div`
+    width: 48px;
+    height: 48px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #0095f6;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
 
@@ -734,9 +831,9 @@ const Spinner = styled.div`
 `;
 
 const LoadingText = styled.p`
-    margin-top: 16px;
+    margin-top: 20px;
     color: #8e8e8e;
-    font-size: 14px;
+    font-size: 15px;
 `;
 
 const EmptyState = styled.div`
@@ -744,44 +841,45 @@ const EmptyState = styled.div`
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 80px 20px;
+    padding: 100px 20px;
     text-align: center;
 
     svg {
         color: #c7c7c7;
-        margin-bottom: 16px;
+        margin-bottom: 20px;
     }
 `;
 
 const EmptyTitle = styled.h2`
-    font-size: 22px;
+    font-size: 24px;
     font-weight: 300;
     color: #262626;
-    margin: 0 0 8px 0;
+    margin: 0 0 10px 0;
 `;
 
-const EmptyDescription = styled.p`
-    font-size: 14px;
+const EmptyDesc = styled.p`
+    font-size: 15px;
     color: #8e8e8e;
-    margin: 0 0 24px 0;
+    margin: 0 0 28px 0;
 `;
 
-const EmptyButton = styled.button`
+const CreateEmptyBtn = styled.button`
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 20px;
+    gap: 10px;
+    padding: 12px 28px;
     background: #0095f6;
     color: white;
     border: none;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
 
     &:hover {
         background: #1877f2;
+        transform: translateY(-1px);
     }
 `;
 

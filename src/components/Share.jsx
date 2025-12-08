@@ -58,8 +58,8 @@ function Share(props) {
 
         try {
             const endpoint = contentType === "post"
-                ? "http://localhost:8000/api/posts/create/"
-                : "http://localhost:8000/api/reels/";
+                ? "https://instagram-backend-e175.onrender.com/api/posts/create/"
+                : "https://instagram-backend-e175.onrender.com/api/reels/";
 
             const formData = new FormData();
             contentType === "post" ? formData.append('image', file) : formData.append('file', file);
@@ -210,9 +210,6 @@ function Share(props) {
                                             Your browser does not support the video tag.
                                         </PreviewVideo>
                                     )}
-                                    <RemoveButton onClick={handleRemoveFile}>
-                                        <MdClose size={20} />
-                                    </RemoveButton>
                                 </PreviewContainer>
                             ) : (
                                 <EmptyState>

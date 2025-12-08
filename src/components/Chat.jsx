@@ -8,6 +8,9 @@ import Intercept from "../Tools/refrech";
 import EmojiPicker from 'emoji-picker-react';
 import { NotificationManager } from "react-notifications";
 
+// Styled Components qismini bu yerga kiritmadim,
+// chunki u o'zgarmaydi. Asosiy Chat komponenti davomi:
+
 function Chat() {
     const { username } = useParams();
     const navigate = useNavigate();
@@ -24,9 +27,14 @@ function Chat() {
     const [editingMessageId, setEditingMessageId] = useState(null);
     const [editedText, setEditedText] = useState("");
     const [showMessageMenu, setShowMessageMenu] = useState(null);
+
+    // Yopish mantiqi uchun yangi ref'lar
     const messagesEndRef = useRef(null);
     const fileInputRef = useRef(null);
     const messagesContainerRef = useRef(null);
+    const emojiPickerRef = useRef(null); // 👈 STIKERLAR UCHUN REF
+    const messageMenuRef = useRef(null); // 👈 XABAR MENYUSI UCHUN REF
+
     const axiosJWT = axios.create();
     Intercept(axiosJWT, currentUser, dispatch);
 
@@ -50,11 +58,40 @@ function Chat() {
         scrollToBottom();
     }, [messages]);
 
+    // 👇 EKrandan TASHQARIDAN BOSISHNI ANIQLASH UCHUN HOOK
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            // Emoji Picker'ni yopish mantiqi
+            if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target)) {
+                setShowEmojiPicker(false);
+            }
+
+            // Xabar menyusini yopish mantiqi
+            // Agar bosilgan joy menyu tugmasi yoki menyuning o'zi bo'lmasa, yopamiz.
+            // Biz bir nechta menyularni qo'llab-quvvatlayotganimiz sababli,
+            // `MessageMenuButton` yoki `MessageMenu` classlari yo'qligiga ishonch hosil qilishimiz kerak.
+            const isMessageMenuButton = event.target.closest('.message-menu-button');
+            const isMessageMenu = event.target.closest('.message-menu');
+
+            if (showMessageMenu && !isMessageMenuButton && !isMessageMenu) {
+                setShowMessageMenu(null);
+            }
+        };
+
+        // document'ga event listener qo'shish
+        document.addEventListener("mousedown", handleClickOutside);
+
+        // Komponent yo'q qilinganda (unmount) listener'ni olib tashlash
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [showMessageMenu]); // showMessageMenu o'zgarganda qayta ishga tushirish
+
     // Fetch recipient user info
     useEffect(() => {
         const fetchUser = async () => {
             try {
-                const res = await axios.get(`http://localhost:8000/api/users/u/${username}/`);
+                const res = await axios.get(`https://instagram-backend-e175.onrender.com/api/users/u/${username}/`);
                 setRecipientUser(res.data);
             } catch (error) {
                 console.error("Error fetching user:", error);
@@ -68,7 +105,7 @@ function Chat() {
         const fetchMessages = async () => {
             try {
                 const res = await axiosJWT.get(
-                    `http://localhost:8000/api/messages/${username}/`,
+                    `https://instagram-backend-e175.onrender.com/api/messages/${username}/`,
                     {
                         headers: { Authorization: "Bearer " + currentUser.accessToken },
                     }
@@ -99,7 +136,7 @@ function Chat() {
             }
 
             const res = await axiosJWT.post(
-                `http://localhost:8000/api/messages/${username}/`,
+                `https://instagram-backend-e175.onrender.com/api/messages/${username}/`,
                 formData,
                 {
                     headers: {
@@ -126,7 +163,7 @@ function Chat() {
     const startEditMessage = (msg) => {
         setEditingMessageId(msg.id);
         setEditedText(msg.content);
-        setShowMessageMenu(null);
+        setShowMessageMenu(null); // Menyu yopiladi
     };
 
     const cancelEditMessage = () => {
@@ -145,7 +182,7 @@ function Chat() {
 
         try {
             const res = await axiosJWT.patch(
-                `http://localhost:8000/api/messages/detail/${messageId}/`,
+                `https://instagram-backend-e175.onrender.com/api/messages/detail/${messageId}/`,
                 { content: editedText.trim() },
                 {
                     headers: { Authorization: "Bearer " + currentUser.accessToken },
@@ -175,14 +212,14 @@ function Chat() {
 
         try {
             await axiosJWT.delete(
-                `http://localhost:8000/api/messages/detail/${messageId}/`,
+                `https://instagram-backend-e175.onrender.com/api/messages/detail/${messageId}/`,
                 {
                     headers: { Authorization: "Bearer " + currentUser.accessToken },
                 }
             );
 
             setMessages(messages.filter(msg => msg.id !== messageId));
-            setShowMessageMenu(null);
+            setShowMessageMenu(null); // Menyu yopiladi
             NotificationManager.success("Message deleted", "Success", 2000);
         } catch (error) {
             console.error("Error deleting message:", error);
@@ -412,13 +449,20 @@ function Chat() {
                                         {renderMessageContent(msg, isOwn)}
                                         {isOwn && editingMessageId !== msg.id && (
                                             <MessageMenuButton
-                                                onClick={() => setShowMessageMenu(showMessageMenu === msg.id ? null : msg.id)}
+                                                // 👈 Class nomi qo'shildi
+                                                className="message-menu-button"
+                                                onClick={(e) => {
+                                                    // 👈 Pop-up ni bosganda tashqaridagi yopishni oldini olish
+                                                    e.stopPropagation();
+                                                    setShowMessageMenu(showMessageMenu === msg.id ? null : msg.id);
+                                                }}
                                             >
                                                 <FiMoreVertical size={14} />
                                             </MessageMenuButton>
                                         )}
                                         {showMessageMenu === msg.id && (
-                                            <MessageMenu isOwn={isOwn}>
+                                            // 👈 Class nomi va ref qo'shildi
+                                            <MessageMenu isOwn={isOwn} className="message-menu" ref={messageMenuRef}>
                                                 {msg.content && (
                                                     <button onClick={() => startEditMessage(msg)}>
                                                         <FiEdit2 size={14} /> Edit
@@ -440,7 +484,8 @@ function Chat() {
 
             <MessageInputContainer>
                 {showEmojiPicker && (
-                    <EmojiPickerWrapper>
+                    // 👈 Ref qo'shildi
+                    <EmojiPickerWrapper ref={emojiPickerRef}>
                         <EmojiPicker onEmojiClick={handleEmojiClick} width="100%" height="350px" />
                     </EmojiPickerWrapper>
                 )}
@@ -739,10 +784,12 @@ const Message = styled.div`
     max-width: 60%;
     padding: 10px 14px;
     border-radius: 20px;
+    /* 👈 MUHIM: Menyuni joylashtirish uchun */
     position: relative;
     animation: slideIn 0.3s ease;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-
+    /* Z-index 10 yetarli, lekin xabar menyusidan past bo'lishi kerak */
+    z-index: 10;
     background: ${props => props.isOwn
             ? 'linear-gradient(135deg, #C71585 0%, #FF1493 100%);'
             : 'rgba(255, 255, 255, 0.95)'};
@@ -817,6 +864,8 @@ const MessageMenuButton = styled.button`
     opacity: 0;
     transition: all 0.2s;
     color: white;
+    /* 👈 Z-index menyudan (999) past, xabardan (10) yuqori */
+    z-index: 50; 
 
     &:hover {
         background: rgba(0, 0, 0, 0.3);
@@ -826,15 +875,22 @@ const MessageMenuButton = styled.button`
 
 const MessageMenu = styled.div`
     position: absolute;
-    top: ${props => props.isOwn ? '100%' : '100%'};
+    
+    /* 👈 ASOSIY TUZATISH: Menyu tepadan chiqishi uchun salbiy qiymat */
+    /* Taxminan menyu balandligi 30-40px. Shuning uchun -45px qulay */
+    top: -45px; 
+    
     right: ${props => props.isOwn ? '0' : 'auto'};
     left: ${props => props.isOwn ? 'auto' : '0'};
-    margin-top: 4px;
-    background: white;
-    border: 1px solid #dbdbdb;
+    
+    /* margin-top: 4px; qismini olib tashladim, chunki endi top yordamida joylashtiramiz */
+    
+    background-color: white;
+    border: 1px solid #ccc;
     border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    z-index: 100;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    /* 👈 MUHIM: Eng yuqori z-index, hamma narsani yopishi uchun */
+    z-index: 999; 
     overflow: hidden;
 
     button {

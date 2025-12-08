@@ -63,7 +63,7 @@ function Topbar(props) {
                     Intercept(axiosJWT, user, dispatch);
 
                     const searchresult = await axiosJWT.get(
-                        "http://localhost:8000/api/users/search/",
+                        "https://instagram-backend-e175.onrender.com/api/users/search/",
                         {
                             params: { search: searchquery },
                         }

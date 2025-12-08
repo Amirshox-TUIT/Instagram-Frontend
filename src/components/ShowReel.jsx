@@ -17,6 +17,8 @@ function copyToClipboard(text) {
     return false;
 }
 
+const DEFAULT_PROFILE_PIC = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+
 function ShowReel(props) {
     const { user, dispatch } = useContext(AuthContext);
     const [yourComment, setYourComment] = useState("");
@@ -25,6 +27,11 @@ function ShowReel(props) {
     const [editingCommentId, setEditingCommentId] = useState(null);
     const [editedText, setEditedText] = useState("");
 
+    // Pagination uchun state'lar
+    const [currentPage, setCurrentPage] = useState(1);
+    const [hasNext, setHasNext] = useState(false);
+
+    // Propsdan reel ma'lumotlarini olish (props.reel yoki to'g'ridan-to'g'ri props)
     const reel = props.reel || props;
     const reelId = reel.id;
     const reelFile = reel.file;
@@ -41,50 +48,87 @@ function ShowReel(props) {
     const axiosJWT = axios.create();
     Intercept(axiosJWT, user, dispatch);
 
-    useEffect(() => {
-        const fetchComments = async () => {
-            if (!reelId) return;
+    // =========================================================
+    // 🔄 Sharhlarni sahifalab yuklash (GET)
+    // =========================================================
+    const fetchComments = async (page = 1) => {
+        if (!reelId) return;
+        setLoading(true);
 
-            try {
-                const res = await axios.get(
-                    `http://localhost:8000/api/reels/${reelId}/comments/`, {
-                        headers: { Authorization: "Bearer " + user?.accessToken },}
-                );
-                setComments(res.data.data || res.data || []);
-            } catch (error) {
-                console.error("Error fetching comments:", error);
+        try {
+            const res = await axiosJWT.get(
+                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/?page=${page}`,
+                {
+                    headers: { Authorization: "Bearer " + user?.accessToken }
+                }
+            );
+
+            const responseData = res.data;
+            const newComments = responseData.results || [];
+            const pagination = responseData.pagination || {};
+
+            if (page === 1) {
+                setComments(newComments);
+            } else {
+                setComments(prev => [...prev, ...newComments]);
             }
-        };
 
-        fetchComments();
-    }, [reelId, user, dispatch]);
+            setHasNext(!!pagination.next_page);
+            setCurrentPage(page);
+
+        } catch (error) {
+            console.error("Error fetching comments:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+    // =========================================================
+
+    const loadMoreComments = () => {
+        if (hasNext && !loading) {
+            fetchComments(currentPage + 1);
+        }
+    };
+
+    useEffect(() => {
+        fetchComments(1);
+    }, [reelId]);
 
     useEffect(() => {
         setLikes(reelLikesCount);
         setIsLiked(reelIsLiked);
     }, [reelLikesCount, reelIsLiked]);
 
+    // =========================================================
+    // 👍 Like Handler (Avtomatik yangilanish qo'shildi)
+    // =========================================================
     const likeHandler = async () => {
         const prevIsLiked = isLiked;
         const prevLikes = likes;
 
+        // Optimistic Update
         setIsLiked(!prevIsLiked);
         setLikes(prevIsLiked ? prevLikes - 1 : prevLikes + 1);
 
         try {
-            await axiosJWT.post(`http://localhost:8000/api/reels/${reelId}/like/`, null, {
+            await axiosJWT.post(`https://instagram-backend-e175.onrender.com/api/reels/${reelId}/like/`, null, {
                 headers: { Authorization: "Bearer " + user?.accessToken },
             });
 
-            if (props.onLikeChange) {
-                props.onLikeChange(reelId, !prevIsLiked, prevIsLiked ? prevLikes - 1 : prevLikes + 1);
+            // ✅ ASOSIY YANGILASH: Asosiy sahifani yangilash uchun props.onReelUpdate ni chaqirish
+            if (props.onReelUpdate) {
+                props.onReelUpdate(reelId, !prevIsLiked, prevIsLiked ? prevLikes - 1 : prevLikes + 1);
             }
+
         } catch (error) {
+            // Revert
             setIsLiked(prevIsLiked);
             setLikes(prevLikes);
             NotificationManager.warning("Like error. Please try again.", "Warning", 3000);
         }
     };
+    // =========================================================
+
 
     const shareHandler = () => {
         const reelUrl = `${window.location.origin}/reel/${reelId}`;
@@ -96,6 +140,9 @@ function ShowReel(props) {
         }
     };
 
+    // =========================================================
+    // ✍️ submitHandler (Sharh qo'shish - Avtomatik yangilanish qo'shildi)
+    // =========================================================
     const submitHandler = async (e) => {
         e.preventDefault();
 
@@ -107,23 +154,26 @@ function ShowReel(props) {
         setLoading(true);
         try {
             const submitData = {
-                reel: reelId,
                 text: yourComment.trim()
             };
 
             const res = await axiosJWT.post(
-                `http://localhost:8000/api/reels/${reelId}/comments/`,
+                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/`,
                 submitData,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
                 }
             );
 
-            setComments([res.data.data || res.data, ...comments]);
+            const newCommentData = res.data.data;
+
+            // Yangi sharhni ro'yxatning boshiga qo'shish
+            setComments(prev => [newCommentData, ...prev]);
             setYourComment("");
 
+            // ✅ ASOSIY YANGILASH: Sharhlar sonini 1 ga oshirish uchun chaqirish
             if (props.newComment) {
-                props.newComment();
+                props.newComment(reelId, 1);
             }
 
             NotificationManager.success("Comment has been created", "Success", 3000);
@@ -135,6 +185,7 @@ function ShowReel(props) {
             setLoading(false);
         }
     };
+    // =========================================================
 
     const startEditComment = (comment) => {
         setEditingCommentId(comment.id);
@@ -146,6 +197,9 @@ function ShowReel(props) {
         setEditedText("");
     };
 
+    // =========================================================
+    // ✏️ updateCommentHandler (Avtomatik yangilanishsiz - sharh soni o'zgarmaydi)
+    // =========================================================
     const updateCommentHandler = async (commentId) => {
         if (!editedText.trim()) {
             NotificationManager.warning("Comment cannot be empty", "Warning", 3000);
@@ -154,7 +208,7 @@ function ShowReel(props) {
 
         try {
             await axiosJWT.patch(
-                `http://localhost:8000/api/reels/${reelId}/comments/${commentId}/`,
+                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/${commentId}/`,
                 { text: editedText.trim() },
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
@@ -176,17 +230,27 @@ function ShowReel(props) {
             NotificationManager.error("Failed to update comment", "Error", 3000);
         }
     };
+    // =========================================================
 
+    // =========================================================
+    // 🗑️ deleteCommentHandler (Sharh o'chirish - Avtomatik yangilanish qo'shildi)
+    // =========================================================
     const deleteCommentHandler = async (commentId) => {
         try {
             await axiosJWT.delete(
-                `http://localhost:8000/api/reels/${reelId}/comments/${commentId}/`,
+                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/comments/${commentId}/`,
                 {
                     headers: { Authorization: "Bearer " + user.accessToken },
                 }
             );
 
             setComments(comments.filter(comment => comment.id !== commentId));
+
+            // ✅ ASOSIY YANGILASH: Sharhlar sonini 1 ga kamaytirish uchun chaqirish
+            if (props.newComment) {
+                props.newComment(reelId, -1);
+            }
+
             NotificationManager.success("Comment deleted", "Success", 3000);
 
         } catch (error) {
@@ -194,6 +258,7 @@ function ShowReel(props) {
             NotificationManager.error("Failed to delete comment", "Error", 3000);
         }
     };
+    // =========================================================
 
     const handleKeyPress = (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
@@ -231,7 +296,7 @@ function ShowReel(props) {
                     <div className="reelHeader">
                         <div className="authorInfo">
                             <img
-                                src={reelAuthor.profile_picture || "https://cdn-icons-png.flaticon.com/512/149/149071.png"}
+                                src={reelAuthor.profile_picture || DEFAULT_PROFILE_PIC}
                                 alt={reelAuthor.username}
                                 className="reelAuthorImg"
                             />
@@ -243,7 +308,7 @@ function ShowReel(props) {
                         <div className="contentSection">
                             <div className="contentWrapper">
                                 <img
-                                    src={reelAuthor.profile_picture || "https://cdn-icons-png.flaticon.com/512/149/149071.png"}
+                                    src={reelAuthor.profile_picture || DEFAULT_PROFILE_PIC}
                                     alt={reelAuthor.username}
                                     className="contentAvatar"
                                 />
@@ -256,79 +321,88 @@ function ShowReel(props) {
                     )}
 
                     <div className="showComments">
-                        {comments.length === 0 ? (
+                        {!Array.isArray(comments) || comments.length === 0 ? (
                             <div className="emptyComments">
                                 <p>No comments yet.</p>
                                 <span>Start the conversation.</span>
                             </div>
                         ) : (
-                            comments.map((comment) => (
-                                <div key={comment.id} className="oneComment">
-                                    <img
-                                        className="pictureUser"
-                                        src={comment.userPicture || "https://cdn-icons-png.flaticon.com/512/149/149071.png"}
-                                        alt={comment.username}
-                                    />
-                                    <div className="commentContent">
-                                        {editingCommentId === comment.id ? (
-                                            <div className="editCommentWrapper">
-                                                <input
-                                                    type="text"
-                                                    className="editCommentInput"
-                                                    value={editedText}
-                                                    onChange={(e) => setEditedText(e.target.value)}
-                                                    onKeyDown={(e) => handleEditKeyPress(e, comment.id)}
-                                                    autoFocus
-                                                />
-                                                <div className="editCommentButtons">
-                                                    <button
-                                                        className="saveEditBtn"
-                                                        onClick={() => updateCommentHandler(comment.id)}
-                                                    >
-                                                        Save
-                                                    </button>
-                                                    <button
-                                                        className="cancelEditBtn"
-                                                        onClick={cancelEditComment}
-                                                    >
-                                                        Cancel
-                                                    </button>
+                            <>
+                                {comments.map((comment) => (
+                                    <div key={comment.id} className="oneComment">
+                                        <img
+                                            className="pictureUser"
+                                            src={comment.userPicture || DEFAULT_PROFILE_PIC}
+                                            alt={comment.username}
+                                        />
+                                        <div className="commentContent">
+                                            {editingCommentId === comment.id ? (
+                                                <div className="editCommentWrapper">
+                                                    <input
+                                                        type="text"
+                                                        className="editCommentInput"
+                                                        value={editedText}
+                                                        onChange={(e) => setEditedText(e.target.value)}
+                                                        onKeyDown={(e) => handleEditKeyPress(e, comment.id)}
+                                                        autoFocus
+                                                    />
+                                                    <div className="editCommentButtons">
+                                                        <button
+                                                            className="saveEditBtn"
+                                                            onClick={() => updateCommentHandler(comment.id)}
+                                                        >
+                                                            Save
+                                                        </button>
+                                                        <button
+                                                            className="cancelEditBtn"
+                                                            onClick={cancelEditComment}
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <div className="commentTextWrapper">
-                                                    <span className="usernameComment">{comment.username}</span>
-                                                    <span className="commentText">{comment.text}</span>
-                                                </div>
-                                                <div className="commentMeta">
-                                                    <span className="commentTime">
-                                                        {format(comment.created_at)}
-                                                    </span>
-                                                    {user.username === comment.username && (
-                                                        <>
-                                                            <button
-                                                                className="editCommentBtn"
-                                                                onClick={() => startEditComment(comment)}
-                                                                title="Edit comment"
-                                                            >
-                                                                Edit
-                                                            </button>
-                                                            <button
-                                                                className="deleteCommentBtn"
-                                                                onClick={() => deleteCommentHandler(comment.id)}
-                                                                title="Delete comment"
-                                                            >
-                                                                Delete
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </>
-                                        )}
+                                            ) : (
+                                                <>
+                                                    <div className="commentTextWrapper">
+                                                        <span className="usernameComment">{comment.username}</span>
+                                                        <span className="commentText">{comment.text}</span>
+                                                    </div>
+                                                    <div className="commentMeta">
+                                                        <span className="commentTime">
+                                                            {format(comment.created_at)}
+                                                        </span>
+                                                        {user.username === comment.username && (
+                                                            <>
+                                                                <button
+                                                                    className="editCommentBtn"
+                                                                    onClick={() => startEditComment(comment)}
+                                                                    title="Edit comment"
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                                <button
+                                                                    className="deleteCommentBtn"
+                                                                    onClick={() => deleteCommentHandler(comment.id)}
+                                                                    title="Delete comment"
+                                                                >
+                                                                    Delete
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            ))
+                                ))}
+
+                                {/* Pagination tugmasi */}
+                                {hasNext && (
+                                    <LoadMoreButton onClick={loadMoreComments} disabled={loading}>
+                                        {loading ? "Yuklanmoqda..." : "Yana sharh yuklash"}
+                                    </LoadMoreButton>
+                                )}
+                            </>
                         )}
                     </div>
 
@@ -337,7 +411,7 @@ function ShowReel(props) {
                             <HeartIcon
                                 className="actionIcon likeIcon"
                                 onClick={likeHandler}
-                                color={isLiked ? 'red' : 'white'}
+                                color={isLiked ? 'red' : 'black'}
                             />
                             <AiOutlineComment className="actionIcon commentIcon" />
                             <FiSend className="actionIcon shareIcon" onClick={shareHandler} />
@@ -386,45 +460,59 @@ function ShowReel(props) {
     );
 }
 
+// =========================================================
+// STYLED COMPONENTS (LoadMoreButton va ShowReelContainer)
+// =========================================================
+
 const ShowReelContainer = styled.div`
+    /* Tashqi fon va joylashish Modal.css dagi .backdrop ga mos */
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
     height: 100%;
-    display: flex;
-    align-items: center;
+    background: rgba(0, 0, 0, 0.9);
+    z-index: 3000; /* Modalning z-indexiga moslashtirildi */
     justify-content: center;
-    
+    align-items: center;
+
     .modalContent {
         display: flex;
-        width: 95vw;
-        max-width: 1200px;
-        height: 90vh;
-        max-height: 800px;
-        background: black;
-        border-radius: 4px;
-        overflow: hidden;
-        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
 
-        @media (max-width: 900px) {
-            flex-direction: column;
-            width: 100%;
-            height: 100%;
-            border-radius: 0;
-            max-height: none;
+        /* 👈 OLCHAM TUZATILDI: Modal.css dagi .modal o'lchamlariga moslashtirish */
+        width: 90vw;
+        max-width: 1500px;
+        height: 90vh;
+        max-height: 900px;
+
+        background: white;
+        border-radius: 14px; /* Modal.css ga moslandi */
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); /* Modal.css ga moslandi */
+        overflow: hidden;
+
+        /* Animatsiya qo'shish uchun: */
+        animation: modal-content-enter 300ms ease-out forwards;
+    }
+
+    @keyframes modal-content-enter {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
         }
     }
 
-    .reelVideoSection {
-        flex: 2;
-        background: #000;
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
 
-        @media (max-width: 900px) {
-            flex: none;
-            height: 60%;
-        }
+    .reelVideoSection {
+        flex: 3;
+        background: black;
+        display: flex;
+        justify-content: center;
+        align-items: center;
     }
 
     .mainReelVideo {
@@ -434,24 +522,22 @@ const ShowReelContainer = styled.div`
     }
 
     .commentSection {
-        flex: 1;
+        flex: 2;
         display: flex;
         flex-direction: column;
-        background: white;
-        min-width: 350px;
-
-        @media (max-width: 900px) {
-            flex: 1;
-            min-width: auto;
-        }
+        border-left: 1px solid #dbdbdb;
     }
 
-    .reelHeader {
-        padding: 14px 16px;
+    .reelHeader, .reelActionsAndStats, .addCommentSection {
+        padding: 16px;
         border-bottom: 1px solid #efefef;
+    }
+
+    /* ... (Qolgan barcha ichki stillar o'zgarmaydi) ... */
+
+    .reelHeader {
         display: flex;
         align-items: center;
-        justify-content: space-between;
     }
 
     .authorInfo {
@@ -461,22 +547,22 @@ const ShowReelContainer = styled.div`
     }
 
     .reelAuthorImg {
-        width: 32px;
-        height: 32px;
+        width: 40px;
+        height: 40px;
         border-radius: 50%;
         object-fit: cover;
     }
 
     .reelAuthorName {
-        font-size: 14px;
         font-weight: 600;
         color: #262626;
     }
 
     .contentSection {
-        padding: 10px 16px 0 16px;
+        padding: 16px;
         border-bottom: 1px solid #efefef;
-        padding-bottom: 12px;
+        max-height: 150px;
+        overflow-y: auto;
     }
 
     .contentWrapper {
@@ -493,60 +579,34 @@ const ShowReelContainer = styled.div`
     }
 
     .contentUsername {
-        font-size: 14px;
         font-weight: 600;
-        color: #262626;
-        margin-right: 8px;
+        margin-right: 5px;
     }
 
     .reelContent {
-        display: inline;
-        font-size: 14px;
-        color: #262626;
-        line-height: 1.5;
         margin: 0;
+        font-size: 14px;
+        display: inline;
         word-wrap: break-word;
     }
 
     .showComments {
-        flex: 1;
+        flex-grow: 1;
         overflow-y: auto;
-        padding: 10px 16px;
-
-        &::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        &::-webkit-scrollbar-thumb {
-            background: #dbdbdb;
-            border-radius: 4px;
-        }
+        padding: 16px;
     }
 
     .emptyComments {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
         text-align: center;
+        padding: 50px 0;
         color: #8e8e8e;
-
-        p {
-            font-size: 16px;
-            font-weight: 600;
-            margin: 0 0 8px 0;
-        }
-
-        span {
-            font-size: 14px;
-        }
     }
 
     .oneComment {
         display: flex;
         gap: 12px;
-        margin-bottom: 16px;
+        margin-bottom: 15px;
+        align-items: flex-start;
     }
 
     .pictureUser {
@@ -558,210 +618,189 @@ const ShowReelContainer = styled.div`
     }
 
     .commentContent {
-        flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        flex-grow: 1;
     }
 
     .commentTextWrapper {
-        display: block;
+        font-size: 14px;
+        line-height: 1.4;
     }
 
     .usernameComment {
-        font-size: 14px;
         font-weight: 600;
-        margin-right: 8px;
+        margin-right: 5px;
+        color: #262626;
     }
 
     .commentText {
-        font-size: 14px;
-        font-weight: 400;
-        line-height: 1.4;
         word-wrap: break-word;
     }
 
     .commentMeta {
         display: flex;
-        gap: 12px;
-        align-items: center;
-    }
-
-    .commentTime {
+        gap: 10px;
+        margin-top: 4px;
         font-size: 12px;
         color: #8e8e8e;
     }
 
-    .editCommentBtn,
-    .deleteCommentBtn {
+    .editCommentBtn, .deleteCommentBtn {
+        background: none;
         border: none;
-        background: transparent;
-        cursor: pointer;
         color: #8e8e8e;
+        cursor: pointer;
+        padding: 0;
         font-size: 12px;
         font-weight: 600;
-        padding: 0;
-        transition: color 0.2s;
 
         &:hover {
             color: #262626;
         }
     }
 
-    .deleteCommentBtn:hover {
-        color: #ed4956;
-    }
-
     .editCommentWrapper {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 5px;
         width: 100%;
     }
 
     .editCommentInput {
-        width: 100%;
-        padding: 8px 12px;
+        padding: 8px;
         border: 1px solid #dbdbdb;
-        border-radius: 4px;
+        border-radius: 8px;
         font-size: 14px;
-        outline: none;
-
-        &:focus {
-            border-color: #0095f6;
-        }
     }
 
     .editCommentButtons {
         display: flex;
-        gap: 8px;
+        gap: 5px;
+        justify-content: flex-end;
     }
 
-    .saveEditBtn,
-    .cancelEditBtn {
-        padding: 6px 12px;
+    .saveEditBtn, .cancelEditBtn {
+        padding: 5px 10px;
         border: none;
-        border-radius: 4px;
+        border-radius: 6px;
+        cursor: pointer;
         font-size: 12px;
         font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
     }
 
     .saveEditBtn {
         background-color: #0095f6;
         color: white;
-
-        &:hover {
-            background-color: #1877f2;
-        }
     }
 
     .cancelEditBtn {
         background-color: #efefef;
         color: #262626;
-
-        &:hover {
-            background-color: #dbdbdb;
-        }
     }
 
-    .reelActionsAndStats {
-        display: flex;
-        flex-direction: column;
-        padding: 0 16px;
-        border-top: 1px solid #efefef;
-    }
 
     .reelActions {
         display: flex;
-        align-items: center;
-        padding: 8px 0;
+        gap: 16px;
     }
 
     .actionIcon {
-        font-size: 26px;
-        margin-right: 16px;
+        font-size: 28px;
         cursor: pointer;
-        color: #262626;
         transition: transform 0.1s;
+        color: #262626;
 
-        &:active {
-            transform: scale(0.9);
+        &:hover {
+            transform: scale(1.05);
         }
     }
 
     .reelStats {
         display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding-bottom: 8px;
-        padding-top: 4px;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 8px;
     }
 
     .likeCountText {
-        font-size: 14px;
         font-weight: 600;
-        color: #262626;
+        font-size: 14px;
         margin: 0;
     }
 
     .reelTimeAgo {
-        font-size: 10px;
+        font-size: 12px;
         color: #8e8e8e;
-        text-transform: uppercase;
     }
 
     .addCommentSection {
         border-top: 1px solid #efefef;
-        padding: 10px 16px;
+        border-bottom: none;
+        margin-top: auto;
     }
 
     .addCommentWrapper {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
     }
 
     .emojiButton {
+        background: none;
         border: none;
-        background: transparent;
         cursor: pointer;
         padding: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
     }
 
     .addCommentInput {
-        flex: 1;
+        flex-grow: 1;
         border: none;
-        padding: 10px 8px;
+        padding: 8px 0;
         font-size: 14px;
         outline: none;
-        background: transparent;
-        color: #262626;
-
-        &::placeholder {
-            color: #8e8e8e;
-            font-weight: 400;
-        }
     }
 
     .postButton {
+        background: none;
         border: none;
-        background: transparent;
         color: #0095f6;
-        font-size: 14px;
         font-weight: 600;
+        font-size: 14px;
         cursor: pointer;
-        padding: 10px 0;
         transition: opacity 0.2s;
+    }
 
-        &:disabled {
-            cursor: not-allowed;
+    /* Kichik ekranlar uchun to'liq ekran rejimi */
+    @media (max-width: 655px) {
+        .modalContent {
+            width: 100vw;
+            height: 100vh;
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 0;
         }
     }
 `;
+
+
+const LoadMoreButton = styled.button`
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    background-color: #f0f0f0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    &:hover:not(:disabled) {
+        background-color: #e0e0e0;
+    }
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+`;
+
 
 export default ShowReel;

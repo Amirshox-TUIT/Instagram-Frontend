@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useContext } from "react";
+import React, {useState, useEffect, useRef, useContext, useCallback} from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
 import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
@@ -9,6 +9,10 @@ import Intercept from "../Tools/refrech";
 import { NotificationManager } from "react-notifications";
 import { format } from "timeago.js";
 import Leftbar from "./LeftBar";
+// ✅ Modal va ShowReel komponentlarini import qiling
+import Modal from "./UI/Modal";
+import ShowReel from "./ShowReel";
+import Share from "./Share";
 
 function Reels() {
     const navigate = useNavigate();
@@ -16,8 +20,11 @@ function Reels() {
     const [reels, setReels] = useState([]);
     const [loading, setLoading] = useState(true);
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [showReelModal, setShowReelModal] = useState(false); // ✅ Modal holati
+    const [selectedReel, setSelectedReel] = useState(null); // ✅ Tanlangan Reel
     const containerRef = useRef(null);
     const videoRefs = useRef([]);
+    const [showCreateModal, setShowCreateModal] = useState(false);
 
     const axiosJWT = axios.create();
     Intercept(axiosJWT, user, dispatch);
@@ -42,7 +49,7 @@ function Reels() {
     const fetchReels = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://localhost:8000/api/reels/",
+                "https://instagram-backend-e175.onrender.com/api/reels/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -73,7 +80,7 @@ function Reels() {
 
         try {
             await axiosJWT.post(
-                `http://localhost:8000/api/reels/${reelId}/like/`,
+                `https://instagram-backend-e175.onrender.com/api/reels/${reelId}/like/`,
                 null,
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
@@ -88,6 +95,59 @@ function Reels() {
         }
     };
 
+    // ✅ Izoh tugmasini bosganda ishlaydigan funksiya
+    const handleCommentClick = (reel) => {
+        // Videoni to'xtatish
+        if (videoRefs.current[currentIndex]) {
+            videoRefs.current[currentIndex].pause();
+        }
+
+        setSelectedReel(reel);
+        setShowReelModal(true);
+    };
+
+    const handleCreateSuccess = () => {
+        setShowCreateModal(false);
+    };
+
+    // ✅ Modal yopilganda videoni davom ettirish
+    const handleCloseModal = () => {
+        setShowReelModal(false);
+        setSelectedReel(null);
+
+        // Videoni davom ettirish
+        if (videoRefs.current[currentIndex]) {
+            videoRefs.current[currentIndex].play();
+        }
+    };
+
+    // ✅ ShowReel ichida Layk/Unlayk bo'lsa reels holatini yangilash
+    const handleReelUpdate = (reelId, isLiked, likesCount) => {
+        setReels(prevReels =>
+            prevReels.map(r =>
+                r.id === reelId ? { ...r, is_liked: isLiked, likes_count: likesCount } : r
+            )
+        );
+        // Agar tanlangan reel modalda bo'lsa, uni ham yangilash
+        if (selectedReel && selectedReel.id === reelId) {
+            setSelectedReel(prev => ({ ...prev, is_liked: isLiked, likes_count: likesCount }));
+        }
+    };
+
+    // ✅ ShowReel ichida Komment qo'shilsa/o'chirilsa reels holatini yangilash
+    const handleReelCommentUpdate = (reelId, increment = 1) => {
+        setReels(prevReels =>
+            prevReels.map(r =>
+                r.id === reelId ? { ...r, comments_count: (r.comments_count || 0) + increment } : r
+            )
+        );
+        // Agar tanlangan reel modalda bo'lsa, uni ham yangilash
+        if (selectedReel && selectedReel.id === reelId) {
+            setSelectedReel(prev => ({ ...prev, comments_count: (prev.comments_count || 0) + increment }));
+        }
+    };
+
+
     const handleScroll = (e) => {
         const container = e.target;
         // Scroll pozitsiyasiga qarab hozirgi videoni aniqlash
@@ -98,7 +158,6 @@ function Reels() {
         const itemFullHeight = viewportHeight; // ReelItem balandligi 100% dan keladi
 
         // Hozirgi indeksni aniqlash
-        // 40px - bu ReelItem ichidagi tepa va pastki padding (20px + 20px)
         const newIndex = Math.round(scrollPosition / itemFullHeight);
 
         if (newIndex !== currentIndex && newIndex < reels.length) {
@@ -112,14 +171,11 @@ function Reels() {
         NotificationManager.success("Link copied to clipboard!", "Success", 2000);
     };
 
-    // Leftbar uchun dummy funksiyalar
-    const dummyOnChange = () => {};
-    const dummySetShowAddPost = () => {};
 
     if (loading) {
         return (
             <PageWrapper>
-                <Leftbar setShowAddPost={dummySetShowAddPost} onChange={dummyOnChange} />
+                <Leftbar setShowAddPost={() => setShowCreateModal(true)} />
                 <MainContent>
                     <LoadingSpinner>
                         <div className="spinner"></div>
@@ -132,9 +188,17 @@ function Reels() {
 
     return (
         <PageWrapper>
-            <Leftbar setShowAddPost={dummySetShowAddPost} onChange={dummyOnChange} />
+            <Leftbar setShowAddPost={() => setShowCreateModal(true)} />
 
             <MainContent>
+                {showCreateModal && (
+                    <Modal onClose={() => setShowCreateModal(false)}>
+                        <Share
+                            hideAddPostHandler={handleCreateSuccess}
+                            onChange={handleCreateSuccess}
+                        />
+                    </Modal>
+                )}
                 <ReelsContainer ref={containerRef} onScroll={handleScroll}>
                     {reels.length === 0 ? (
                         <EmptyState>
@@ -143,7 +207,6 @@ function Reels() {
                         </EmptyState>
                     ) : (
                         reels.map((reel, index) => (
-                            // ✅ Har bir video uchun to'liq viewport balandligini oladigan alohida konteyner
                             <ReelItem key={reel.id}>
                                 <ReelAndActionWrapper>
                                     <ReelContentBox>
@@ -153,7 +216,7 @@ function Reels() {
                                                 src={reel.file}
                                                 loop
                                                 muted
-                                                autoPlay
+                                                autoPlay={index === currentIndex} // Faqat hozirgi videoni avto-play qilish
                                                 playsInline
                                                 onClick={(e) => {
                                                     if (e.target.paused) {
@@ -190,7 +253,8 @@ function Reels() {
                                             <span>{reel.likes_count}</span>
                                         </ActionButton>
 
-                                        <ActionButton>
+                                        {/* ✅ Komment tugmasiga ShowReel'ni ochish funksiyasi biriktirildi */}
+                                        <ActionButton onClick={() => handleCommentClick(reel)}>
                                             <FiMessageCircle size={28} />
                                             <span>{reel.comments_count}</span>
                                         </ActionButton>
@@ -205,12 +269,23 @@ function Reels() {
                     )}
                 </ReelsContainer>
             </MainContent>
+
+            {/* ✅ ShowReel Modali */}
+            {showReelModal && selectedReel && (
+                <Modal onClose={handleCloseModal}>
+                    <ShowReel
+                        reel={selectedReel}
+                        onReelUpdate={handleReelUpdate}
+                        newComment={handleReelCommentUpdate}
+                    />
+                </Modal>
+            )}
         </PageWrapper>
     );
 }
 
 // =================================================================================
-// YANGILANGAN STYLED COMPONENTS
+// STYLED COMPONENTS (O'zgarishsiz qoldi)
 // =================================================================================
 
 const PageWrapper = styled.div`
@@ -238,13 +313,13 @@ const MainContent = styled.div`
 `;
 
 const ReelsContainer = styled.div`
-    height: 100vh; /* ✅ To'liq viewport balandligi */
+    height: 100vh;
     width: 100%;
     overflow-y: scroll;
-    scroll-snap-type: y mandatory; /* Scrollni keyingi elementga mahkamlaydi */
+    scroll-snap-type: y mandatory;
     -webkit-overflow-scrolling: touch;
     padding: 0;
-    background-color: white; /* Har bir video orasidagi fonni ta'minlaydi */
+    background-color: white;
 
     &::-webkit-scrollbar {
         display: none;
@@ -252,39 +327,31 @@ const ReelsContainer = styled.div`
 `;
 
 const ReelItem = styled.div`
-    /* ✅ To'liq viewport balandligi, shunda har bir video bitta ekranni egallaydi */
     height: 100vh;
-    scroll-snap-align: start; /* Scrollni aniq boshlang'ich nuqtaga to'xtatadi */
+    scroll-snap-align: start;
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-
-    /* Har bir videoning yuqori va pastida oq joy hosil qilish uchun margin */
-    /* Biz ReelAndActionWrapper'ni ReelsContainer ichida markazga joylashtirish orqali
-       tepa va pastda oq joyni ta'minlaymiz, faqat ReelsContainer fonini oq qilamiz. */
 `;
 
 const ReelAndActionWrapper = styled.div`
-    /* ✅ Video o'zining maksimal vertikal o'lchamini oladi va teppa/pastda oq joy qoldiradi */
     display: flex;
     align-items: flex-end;
     gap: 15px;
 
-    /* Reels videolari uchun standart o'lchamlar */
-    height: 90vh; /* ReelsContainer (100vh) dan kichikroq, shunda tepa va pastda oq joy qoladi */
+    height: 90vh;
     max-height: 800px;
 
     @media (max-width: 600px) {
-        height: 100%; /* Mobil uchun to'liq balandlik */
+        height: 100%;
         max-height: 100%;
     }
 `;
 
 const ReelContentBox = styled.div`
-    /* Reels videoning o'zi */
     width: 400px;
-    height: 100%; /* ReelAndActionWrapper balandligiga teng */
+    height: 100%;
     position: relative;
     background: #000;
     display: flex;
@@ -428,12 +495,10 @@ const ActionButton = styled.button`
 `;
 
 const LoadingSpinner = styled.div`
-    /* ... */
     height: 100%;
 `;
 
 const EmptyState = styled.div`
-    /* ... */
     height: 100%;
 `;
 

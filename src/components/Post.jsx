@@ -49,7 +49,7 @@ function Post(props) {
         }
 
         try {
-            await axiosJWT.delete(`http://localhost:8000/api/posts/${post.id}/`, {
+            await axiosJWT.delete(`https://instagram-backend-e175.onrender.com/api/posts/${post.id}/`, {
                 headers: { Authorization: "Bearer " + user?.accessToken },
             });
             NotificationManager.success("Post deleted successfully", "Success", 2000);
@@ -66,7 +66,7 @@ function Post(props) {
     const updateCaptionHandler = async () => {
         try {
             const res = await axiosJWT.patch(
-                `http://localhost:8000/api/posts/${post.id}/`,
+                `https://instagram-backend-e175.onrender.com/api/posts/${post.id}/`,
                 { caption: editedCaption.trim() },
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
@@ -94,7 +94,7 @@ function Post(props) {
         setLikes(prevIsLiked ? prevLikes - 1 : prevLikes + 1);
 
         try {
-            await axiosJWT.post(`http://localhost:8000/api/posts/${post.id}/like/`, null, {
+            await axiosJWT.post(`https://instagram-backend-e175.onrender.com/api/posts/${post.id}/like/`, null, {
                 headers: { Authorization: "Bearer " + user?.accessToken },
             });
 

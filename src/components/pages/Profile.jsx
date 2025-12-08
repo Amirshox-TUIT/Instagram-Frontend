@@ -1,31 +1,34 @@
+// src/components/Profile.jsx
+
 import React, { useEffect, useContext, useState, useMemo, useCallback } from "react";
 import styled from "styled-components";
 import { FiGrid } from "react-icons/fi";
-import { BiMoviePlay } from "react-icons/bi"; // Reels ikonasi uchun
-// import Topbar from "../Topbar"; // ❌ Topbar olib tashlandi
+import { BiMoviePlay } from "react-icons/bi";
 import Leftbar from "../LeftBar";
 import axios from "axios";
 import { useParams, useNavigate } from "react-router-dom";
 import Modal from "../UI/Modal";
 import ShowPost from "../ShowPost";
+import ShowReel from "../ShowReel";
 import EditProfile from "../EditProfile";
+import Share from "../Share";
 import { AuthContext } from "../../contexts/AuthContext/AuthContext";
 import Intercept from "../../Tools/refrech";
+// ✅ FollowListModal komponentini import qiling
+import FollowListModal from "../FollowListModal";
 
-// Media turini aniqlash funksiyasi
+
 const isVideo = (url) => {
     if (!url) return false;
     const lowerUrl = url.toLowerCase();
     return lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".mov") || lowerUrl.endsWith(".webm") || lowerUrl.endsWith(".ogg");
 };
 
-
 function Profile(props) {
     const { user: currentUser, dispatch } = useContext(AuthContext);
     const { username } = useParams();
     const navigate = useNavigate();
 
-    // STATE: Posts, Reels va Tab
     const [posts, setPosts] = useState([]);
     const [reels, setReels] = useState([]);
     const [selectedTab, setSelectedTab] = useState('posts');
@@ -33,7 +36,13 @@ function Profile(props) {
     const [followed, setFollowed] = useState(false);
     const [showEditProfile, setshowEditProfile] = useState(false);
     const [showPost, setShowPost] = useState(false);
-    const [selectedPost, setSelectedPost] = useState(null);
+    const [selectedContent, setSelectedContent] = useState(null);
+    const [contentType, setContentType] = useState(null);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+
+    // ✅ YANGI STATE'LAR
+    const [showFollowers, setShowFollowers] = useState(false);
+    const [showFollowings, setShowFollowings] = useState(false);
 
     const [profileUser, setProfileUser] = useState({
         id: null,
@@ -65,28 +74,24 @@ function Profile(props) {
         fetchUserPostsAndReels();
     };
 
-    // User, Posts va Reelsni yuklash funksiyasi
     const fetchUserPostsAndReels = useCallback(async () => {
         try {
             const userRes = await axios.get(
-                `http://localhost:8000/api/users/u/${username}/`
+                `https://instagram-backend-e175.onrender.com/api/users/u/${username}/`
             );
             setProfileUser(userRes.data);
 
             const postsRes = await axiosJWT.get(
-                `http://localhost:8000/api/posts/u/${username}/`
+                `https://instagram-backend-e175.onrender.com/api/posts/u/${username}/`
             );
-            setPosts(
-                postsRes.data.data.sort((p1, p2) => {
-                    return new Date(p2.created_at) - new Date(p1.created_at);
-                })
-            );
+            const postsData = postsRes.data.results || postsRes.data.data || postsRes.data || [];
+            setPosts(Array.isArray(postsData) ? postsData.sort((p1, p2) => new Date(p2.created_at) - new Date(p1.created_at)) : []);
 
             const reelsRes = await axiosJWT.get(
-                `http://localhost:8000/api/reels/u/${username}/`
+                `https://instagram-backend-e175.onrender.com/api/reels/u/${username}/`
             );
             const reelsData = reelsRes.data.results || reelsRes.data.data || [];
-            setReels(reelsData);
+            setReels(Array.isArray(reelsData) ? reelsData : []);
 
         } catch (error) {
             console.error("Error fetching data:", error);
@@ -96,14 +101,12 @@ function Profile(props) {
         }
     }, [username, navigate, axiosJWT]);
 
-    // Ma'lumotlarni yuklash useEffecti
     useEffect(() => {
         if (username) {
             fetchUserPostsAndReels();
         }
     }, [username, fetchUserPostsAndReels]);
 
-    // Follow holatini tekshirish useEffecti
     useEffect(() => {
         if (currentUser.following && profileUser.id) {
             const followings = currentUser.following || [];
@@ -111,13 +114,12 @@ function Profile(props) {
         }
     }, [currentUser, profileUser]);
 
-    // Kuzatish/Kuzatishni bekor qilish funksiyasi
     const followHandler = async () => {
         try {
             const isCurrentlyFollowing = followed;
             const endpoint = isCurrentlyFollowing
-                ? `http://localhost:8000/api/users/${profileUser.username}/unfollow/`
-                : `http://localhost:8000/api/users/${profileUser.username}/follow/`;
+                ? `https://instagram-backend-e175.onrender.com/api/users/${profileUser.username}/unfollow/`
+                : `https://instagram-backend-e175.onrender.com/api/users/${profileUser.username}/follow/`;
 
             setFollowed(!isCurrentlyFollowing);
             setProfileUser(prev => ({
@@ -153,49 +155,83 @@ function Profile(props) {
         navigate(`/chat/${profileUser.username}/`);
     };
 
-    const handlePostClick = (item) => {
-        setSelectedPost(item);
+    const handleContentClick = (item, type) => {
+        setSelectedContent(item);
+        setContentType(type);
         setShowPost(true);
     };
 
-    const isOwnProfile = currentUser.username === profileUser.username;
-
-    const handleShowAddPost = () => {
-        console.log("Create Post Modal Open request from Profile page");
+    const handleCreateSuccess = () => {
+        setShowCreateModal(false);
+        fetchUserPostsAndReels();
     };
 
+    const isOwnProfile = currentUser.username === profileUser.username;
     const currentContent = selectedTab === 'posts' ? posts : reels;
 
     return (
         <PageLayout>
-
-            <Leftbar setShowAddPost={handleShowAddPost} />
+            <Leftbar setShowAddPost={() => setShowCreateModal(true)} />
 
             <MainContent>
-
                 {showEditProfile && (
                     <Modal onClose={hideEditProfileHandler}>
                         <EditProfile onClose={hideEditProfileHandler} />
                     </Modal>
                 )}
 
-                {showPost && selectedPost && (
-                    <Modal onClose={hidePostHandler}>
-                        <ShowPost
-                            post={selectedPost}
-                            onPostUpdated={fetchUserPostsAndReels}
+                {showCreateModal && (
+                    <Modal onClose={() => setShowCreateModal(false)}>
+                        <Share
+                            hideAddPostHandler={handleCreateSuccess}
+                            onChange={handleCreateSuccess}
                         />
                     </Modal>
                 )}
 
-                {/* ❌ Topbar olib tashlandi */}
-                {/* <Topbar
-                    rerenderFeed={props.rerenderFeed}
-                    onChange={props.onChange}
-                /> */}
+                {showPost && selectedContent && (
+                    <Modal onClose={hidePostHandler}>
+                        {contentType === 'reel' ? (
+                            <ShowReel
+                                reel={selectedContent}
+                                onReelUpdate={fetchUserPostsAndReels}
+                            />
+                        ) : (
+                            <ShowPost
+                                post={selectedContent}
+                                onPostUpdated={fetchUserPostsAndReels}
+                            />
+                        )}
+                    </Modal>
+                )}
+
+                {/* ✅ FOLLOWERS MODALI */}
+                {showFollowers && (
+                    <Modal onClose={() => setShowFollowers(false)}>
+                        <FollowListModal
+                            listType="followers"
+                            username={profileUser.username}
+                            onClose={() => setShowFollowers(false)}
+                            axiosJWT={axiosJWT}
+                            currentUser={currentUser}
+                        />
+                    </Modal>
+                )}
+
+                {/* ✅ FOLLOWINGS MODALI */}
+                {showFollowings && (
+                    <Modal onClose={() => setShowFollowings(false)}>
+                        <FollowListModal
+                            listType="followings"
+                            username={profileUser.username}
+                            onClose={() => setShowFollowings(false)}
+                            axiosJWT={axiosJWT}
+                            currentUser={currentUser}
+                        />
+                    </Modal>
+                )}
 
                 <ProfileContainer>
-                    {/* Profile Header */}
                     <div className="profileHeader">
                         <div className="profilePictureWrapper">
                             <img
@@ -224,14 +260,24 @@ function Profile(props) {
                                     <span className="statNumber">{posts.length}</span>
                                     <span className="statLabel">posts</span>
                                 </div>
-                                <div className="stat">
+                                {/* ✅ FOLLOWERS CLICK HANDLER */}
+                                <FollowStat
+                                    onClick={() => setShowFollowers(true)}
+                                    role="button"
+                                    tabIndex="0"
+                                >
                                     <span className="statNumber">{profileUser.followers_count || 0}</span>
                                     <span className="statLabel">followers</span>
-                                </div>
-                                <div className="stat">
+                                </FollowStat>
+                                {/* ✅ FOLLOWING CLICK HANDLER */}
+                                <FollowStat
+                                    onClick={() => setShowFollowings(true)}
+                                    role="button"
+                                    tabIndex="0"
+                                >
                                     <span className="statNumber">{profileUser.following_count || 0}</span>
                                     <span className="statLabel">following</span>
-                                </div>
+                                </FollowStat>
                             </div>
 
                             <div className="bioSection">
@@ -254,7 +300,6 @@ function Profile(props) {
                         </div>
                     </div>
 
-                    {/* Tabs Container */}
                     <div className="tabsContainer">
                         <button
                             className={`tab ${selectedTab === 'posts' ? 'active' : ''}`}
@@ -273,12 +318,15 @@ function Profile(props) {
                     </div>
                 </ProfileContainer>
 
-                {/* Kontent (Posts/Reels) */}
                 <ProfilePosts>
                     <div className="postsGrid">
                         {currentContent.length > 0 ? (
                             currentContent.map((item) => (
-                                <div key={item.id} className="postItem" onClick={() => handlePostClick(item)}>
+                                <div
+                                    key={item.id}
+                                    className="postItem"
+                                    onClick={() => handleContentClick(item, selectedTab === 'posts' ? 'post' : 'reel')}
+                                >
                                     <div className="postOverlay">
                                         <div className="postStats">
                                             <span>❤️ {item.likes_count || 0}</span>
@@ -290,13 +338,13 @@ function Profile(props) {
                                         <video
                                             src={item.file || item.image}
                                             className="postImage"
-                                            alt={`Video post by ${profileUser.username}`}
+                                            alt={`Video by ${profileUser.username}`}
                                             preload="metadata"
                                         />
                                     ) : (
                                         <img
                                             src={item.image || item.file || "http://localhost:3000/images/defaultpost.jpg"}
-                                            alt={`Photo post by ${profileUser.username}`}
+                                            alt={`Photo by ${profileUser.username}`}
                                             className="postImage"
                                         />
                                     )}
@@ -315,7 +363,6 @@ function Profile(props) {
                         )}
                     </div>
                 </ProfilePosts>
-
             </MainContent>
         </PageLayout>
     );
@@ -332,9 +379,7 @@ const PageLayout = styled.div`
 `;
 
 const MainContent = styled.div`
-    /* ❌ Topbar olib tashlandi, shuning uchun padding-top 0 ga o'zgartirildi */
     padding-top: 0;
-    /* Leftbar kengligi 70px ni hisobga olgan holda margin chapdan */
     margin-left: 70px;
     flex-grow: 1;
 
@@ -342,8 +387,6 @@ const MainContent = styled.div`
         margin-left: 0;
     }
 `;
-
-// ---
 
 const ProfileContainer = styled.div`
     max-width: 935px;
@@ -572,6 +615,15 @@ const ProfileContainer = styled.div`
     }
 `;
 
+const FollowStat = styled.div.attrs({ className: 'stat' })`
+    cursor: pointer;
+
+    &:hover .statNumber, &:hover .statLabel {
+        color: #0095f6; /* Hover effektini qo'shish */
+    }
+`;
+
+
 const ProfilePosts = styled.div`
     max-width: 935px;
     margin: 0 auto;
@@ -593,7 +645,7 @@ const ProfilePosts = styled.div`
 
     .postItem {
         position: relative;
-        aspect-ratio: 1;
+        padding-top: 100%;
         overflow: hidden;
         background: #000;
         cursor: pointer;
@@ -604,6 +656,9 @@ const ProfilePosts = styled.div`
     }
 
     .postImage {
+        position: absolute;
+        top: 0;
+        left: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -622,6 +677,7 @@ const ProfilePosts = styled.div`
         justify-content: center;
         opacity: 0;
         transition: opacity 0.2s ease;
+        z-index: 1;
     }
 
     .postStats {

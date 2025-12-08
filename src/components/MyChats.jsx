@@ -7,6 +7,8 @@ import { AuthContext } from "../contexts/AuthContext/AuthContext";
 import Intercept from "../Tools/refrech";
 import { format } from "timeago.js";
 import Leftbar from "./LeftBar";
+import Modal from "./UI/Modal";
+import Share from "./Share";
 
 function MyChats() {
     const navigate = useNavigate();
@@ -15,6 +17,7 @@ function MyChats() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [totalUnread, setTotalUnread] = useState(0);
+    const [showCreateModal, setShowCreateModal] = useState(false);
 
     const axiosJWT = axios.create();
     Intercept(axiosJWT, user, dispatch);
@@ -34,7 +37,7 @@ function MyChats() {
     const fetchChats = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://localhost:8000/api/messages/",
+                "https://instagram-backend-e175.onrender.com/api/messages/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -51,7 +54,7 @@ function MyChats() {
     const fetchUnreadCount = async () => {
         try {
             const res = await axiosJWT.get(
-                "http://localhost:8000/api/messages/unread-count/",
+                "https://instagram-backend-e175.onrender.com/api/messages/unread-count/",
                 {
                     headers: { Authorization: "Bearer " + user?.accessToken },
                 }
@@ -76,17 +79,23 @@ function MyChats() {
         chat.username.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // DUMMY funksiyalar Leftbar uchun
-    const dummySetShowAddPost = () => console.log("Create modal called from MyChats page.");
+    const handleCreateSuccess = () => {
+        setShowCreateModal(false);
+    };
 
     return (
         <MessagesLayout>
-            {/* Leftbar Messages sahifasiga qo'shildi */}
-            <Leftbar
-                setShowAddPost={dummySetShowAddPost}
-            />
+            <Leftbar setShowAddPost={() => setShowCreateModal(true)} />
 
             <MainContentWrapper>
+                {showCreateModal && (
+                    <Modal onClose={() => setShowCreateModal(false)}>
+                        <Share
+                            hideAddPostHandler={handleCreateSuccess}
+                            onChange={handleCreateSuccess}
+                        />
+                    </Modal>
+                )}
                 <MyChatsContainer>
                     <ChatHeader>
                         <div className="headerContent">

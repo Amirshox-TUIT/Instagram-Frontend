@@ -10,10 +10,10 @@ function VerifyEmail() {
     const location = useLocation();
     const [code, setCode] = useState(["", "", "", "", "", ""]);
     const [loading, setLoading] = useState(false);
-    const [resending, setResending] = useState(false);
     const inputRefs = useRef([]);
 
     const email = location.state?.email || "";
+    const backendCode = location.state?.code || ""; // backenddan kelgan code
 
     useEffect(() => {
         if (!email) {
@@ -29,7 +29,6 @@ function VerifyEmail() {
         newCode[index] = value;
         setCode(newCode);
 
-        // Auto focus next input
         if (value && index < 5) {
             inputRefs.current[index + 1]?.focus();
         }
@@ -44,15 +43,12 @@ function VerifyEmail() {
     const handlePaste = (e) => {
         e.preventDefault();
         const pastedData = e.clipboardData.getData("text").slice(0, 6);
-
         if (!/^\d+$/.test(pastedData)) return;
 
         const newCode = pastedData.split("");
         while (newCode.length < 6) newCode.push("");
-
         setCode(newCode);
 
-        // Focus last filled input
         const lastIndex = Math.min(pastedData.length, 5);
         inputRefs.current[lastIndex]?.focus();
     };
@@ -68,19 +64,16 @@ function VerifyEmail() {
         setLoading(true);
 
         try {
-            const response = await axios.post(
-                "http://localhost:8000/api/users/verify-email/",
-                {
-                    email: email,
-                    code: verificationCode
-                }
+            await axios.post(
+                "https://instagram-backend-e175.onrender.com/api/users/verify/",
+                { email: email, code: verificationCode }
             );
 
             NotificationManager.success("Email verified successfully!", "Success", 3000);
 
             setTimeout(() => {
                 navigate("/login");
-            }, 1500);
+            }, 1000);
 
         } catch (error) {
             console.error("Verification error:", error);
@@ -90,28 +83,6 @@ function VerifyEmail() {
             inputRefs.current[0]?.focus();
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleResendCode = async () => {
-        setResending(true);
-
-        try {
-            await axios.post(
-                "http://localhost:8000/api/users/resend-verification/",
-                { email: email }
-            );
-
-            NotificationManager.success("Verification code resent", "Success", 3000);
-            setCode(["", "", "", "", "", ""]);
-            inputRefs.current[0]?.focus();
-
-        } catch (error) {
-            console.error("Resend error:", error);
-            const errorMessage = error.response?.data?.message || "Failed to resend code";
-            NotificationManager.error(errorMessage, "Error", 3000);
-        } finally {
-            setResending(false);
         }
     };
 
@@ -128,6 +99,13 @@ function VerifyEmail() {
                     <br />
                     <strong>{email}</strong>
                 </Subtitle>
+
+                {/* Dev/testing uchun backend code ko‘rsatish */}
+                {backendCode && (
+                    <DevCodeDisplay>
+                        <strong>Dev Code: </strong>{backendCode}
+                    </DevCodeDisplay>
+                )}
 
                 <CodeInputWrapper>
                     {code.map((digit, index) => (
@@ -152,16 +130,6 @@ function VerifyEmail() {
                     {loading ? "Verifying..." : "Verify Email"}
                 </VerifyButton>
 
-                <ResendSection>
-                    <p>Didn't receive the code?</p>
-                    <ResendButton
-                        onClick={handleResendCode}
-                        disabled={resending}
-                    >
-                        {resending ? "Resending..." : "Resend Code"}
-                    </ResendButton>
-                </ResendSection>
-
                 <BackToLogin onClick={() => navigate("/login")}>
                     Back to Login
                 </BackToLogin>
@@ -169,6 +137,8 @@ function VerifyEmail() {
         </VerifyContainer>
     );
 }
+
+// ==== STYLED COMPONENTS ====
 
 const VerifyContainer = styled.div`
     display: flex;
@@ -187,10 +157,6 @@ const VerifyCard = styled.div`
     max-width: 450px;
     width: 100%;
     text-align: center;
-
-    @media (max-width: 480px) {
-        padding: 32px 24px;
-    }
 `;
 
 const IconWrapper = styled.div`
@@ -224,15 +190,17 @@ const Subtitle = styled.p`
     }
 `;
 
+const DevCodeDisplay = styled.p`
+    font-size: 16px;
+    color: red;
+    margin-bottom: 16px;
+`;
+
 const CodeInputWrapper = styled.div`
     display: flex;
     gap: 12px;
     justify-content: center;
     margin-bottom: 32px;
-
-    @media (max-width: 480px) {
-        gap: 8px;
-    }
 `;
 
 const CodeInput = styled.input`
@@ -251,12 +219,6 @@ const CodeInput = styled.input`
         border-color: #667eea;
         box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
     }
-
-    @media (max-width: 480px) {
-        width: 40px;
-        height: 50px;
-        font-size: 20px;
-    }
 `;
 
 const VerifyButton = styled.button`
@@ -269,46 +231,10 @@ const VerifyButton = styled.button`
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.3s;
     margin-bottom: 24px;
-
-    &:hover:not(:disabled) {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-    }
 
     &:disabled {
         opacity: 0.6;
-        cursor: not-allowed;
-    }
-`;
-
-const ResendSection = styled.div`
-    margin-bottom: 24px;
-
-    p {
-        font-size: 14px;
-        color: #8e8e8e;
-        margin: 0 0 8px 0;
-    }
-`;
-
-const ResendButton = styled.button`
-    background: none;
-    border: none;
-    color: #667eea;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-
-    &:hover:not(:disabled) {
-        opacity: 0.7;
-        text-decoration: underline;
-    }
-
-    &:disabled {
-        opacity: 0.5;
         cursor: not-allowed;
     }
 `;
@@ -319,7 +245,6 @@ const BackToLogin = styled.button`
     color: #8e8e8e;
     font-size: 14px;
     cursor: pointer;
-    transition: color 0.2s;
 
     &:hover {
         color: #262626;

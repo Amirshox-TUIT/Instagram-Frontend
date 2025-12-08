@@ -11,6 +11,7 @@ import Chat from './components/Chat';
 import MyChats from "./components/MyChats";
 import Reels from "./components/Reels";
 import MyContents from "./components/MyContents";
+import Verify from "./components/pages/Verify";
 
 
 function App() {
@@ -39,6 +40,10 @@ function App() {
             path="/login"
             element={user ? <Navigate to="/" /> : <Login />}
           />
+            <Route
+                path="/verify"
+                element={user ? <Navigate to="/" /> : <Verify />}
+            />
            <Route
             path="/signup"
             element={user ? <Navigate to="/" /> : <Signup />}

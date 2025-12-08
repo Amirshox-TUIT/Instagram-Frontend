@@ -32,7 +32,7 @@ function Login() {
         setLoading(true);
 
         try {
-            const res = await axios.post("http://localhost:8000/api/users/login/", {
+            const res = await axios.post("https://instagram-backend-e175.onrender.com/api/users/login/", {
                 username: username.current.value,
                 password: password.current.value,
             });

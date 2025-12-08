@@ -20,7 +20,7 @@ function Search({ data, hideSearch }) {
                                         src={
                                             u.profile_picture?
                                             u.profile_picture.startsWith('http') ? u.profile_picture:
-                                                `http://localhost:8000/${u.profile_picture}`
+                                                `https://instagram-backend-e175.onrender.com/${u.profile_picture}`
                                                 : "https://cdn-icons-png.flaticon.com/512/149/149071.png"
                                         }
                                         alt=""
