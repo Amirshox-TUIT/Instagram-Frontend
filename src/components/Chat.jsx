@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import styled from "styled-components";
 import { useParams, useNavigate } from "react-router-dom";
-import { FiSend, FiArrowLeft, FiMoreVertical, FiPhone, FiVideo, FiPaperclip, FiFile, FiDownload, FiEdit2, FiTrash2, FiCheck } from "react-icons/fi";
+import { FiSend, FiArrowLeft, FiMoreVertical, FiPaperclip, FiFile, FiDownload, FiEdit2, FiTrash2, FiCheck } from "react-icons/fi";
 import axios from "axios";
 import { AuthContext } from "../contexts/AuthContext/AuthContext";
 import Intercept from "../Tools/refrech";
 import EmojiPicker from 'emoji-picker-react';
 import { NotificationManager } from "react-notifications";
-
-// Styled Components qismini bu yerga kiritmadim,
-// chunki u o'zgarmaydi. Asosiy Chat komponenti davomi:
 
 function Chat() {
     const { username } = useParams();
@@ -27,25 +24,24 @@ function Chat() {
     const [editingMessageId, setEditingMessageId] = useState(null);
     const [editedText, setEditedText] = useState("");
     const [showMessageMenu, setShowMessageMenu] = useState(null);
+    const [showHeaderMenu, setShowHeaderMenu] = useState(false); // 👈 Header menyu uchun
 
-    // Yopish mantiqi uchun yangi ref'lar
     const messagesEndRef = useRef(null);
     const fileInputRef = useRef(null);
     const messagesContainerRef = useRef(null);
-    const emojiPickerRef = useRef(null); // 👈 STIKERLAR UCHUN REF
-    const messageMenuRef = useRef(null); // 👈 XABAR MENYUSI UCHUN REF
+    const emojiPickerRef = useRef(null);
+    const messageMenuRef = useRef(null);
+    const headerMenuRef = useRef(null); // 👈 Header menyu uchun ref
 
     const axiosJWT = axios.create();
     Intercept(axiosJWT, currentUser, dispatch);
 
-    // Auto scroll to bottom only if user is at bottom
     const scrollToBottom = () => {
         if (!isUserScrolling) {
             messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
         }
     };
 
-    // Check if user is scrolling up
     const handleScroll = () => {
         if (messagesContainerRef.current) {
             const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
@@ -58,34 +54,34 @@ function Chat() {
         scrollToBottom();
     }, [messages]);
 
-    // 👇 EKrandan TASHQARIDAN BOSISHNI ANIQLASH UCHUN HOOK
+    // Tashqaridan bosishni aniqlash
     useEffect(() => {
         const handleClickOutside = (event) => {
-            // Emoji Picker'ni yopish mantiqi
+            // Emoji Picker
             if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target)) {
                 setShowEmojiPicker(false);
             }
 
-            // Xabar menyusini yopish mantiqi
-            // Agar bosilgan joy menyu tugmasi yoki menyuning o'zi bo'lmasa, yopamiz.
-            // Biz bir nechta menyularni qo'llab-quvvatlayotganimiz sababli,
-            // `MessageMenuButton` yoki `MessageMenu` classlari yo'qligiga ishonch hosil qilishimiz kerak.
+            // Xabar menyusi
             const isMessageMenuButton = event.target.closest('.message-menu-button');
             const isMessageMenu = event.target.closest('.message-menu');
-
             if (showMessageMenu && !isMessageMenuButton && !isMessageMenu) {
                 setShowMessageMenu(null);
             }
+
+            // Header menyu 👈
+            const isHeaderMenuButton = event.target.closest('.header-menu-button');
+            const isHeaderMenu = event.target.closest('.header-menu');
+            if (showHeaderMenu && !isHeaderMenuButton && !isHeaderMenu) {
+                setShowHeaderMenu(false);
+            }
         };
 
-        // document'ga event listener qo'shish
         document.addEventListener("mousedown", handleClickOutside);
-
-        // Komponent yo'q qilinganda (unmount) listener'ni olib tashlash
         return () => {
             document.removeEventListener("mousedown", handleClickOutside);
         };
-    }, [showMessageMenu]); // showMessageMenu o'zgarganda qayta ishga tushirish
+    }, [showMessageMenu, showHeaderMenu]);
 
     // Fetch recipient user info
     useEffect(() => {
@@ -159,11 +155,38 @@ function Chat() {
         }
     };
 
+    // 👇 CHATNI O'CHIRISH FUNKSIYASI
+    const handleDeleteChat = async () => {
+        if (!window.confirm(`Are you sure you want to delete all messages with ${username}? This action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            const res = await axiosJWT.delete(
+                `https://amirshox.uz/api/messages/chat/${username}/delete/`,
+                {
+                    headers: { Authorization: "Bearer " + currentUser.accessToken },
+                }
+            );
+
+            NotificationManager.success("Chat deleted successfully", "Success", 2000);
+            setShowHeaderMenu(false);
+
+            // Homepage ga yo'naltirish
+            setTimeout(() => {
+                navigate('/');
+            }, 500);
+        } catch (error) {
+            console.error("Error deleting chat:", error);
+            NotificationManager.error("Failed to delete chat", "Error", 3000);
+        }
+    };
+
     // Edit message
     const startEditMessage = (msg) => {
         setEditingMessageId(msg.id);
         setEditedText(msg.content);
-        setShowMessageMenu(null); // Menyu yopiladi
+        setShowMessageMenu(null);
     };
 
     const cancelEditMessage = () => {
@@ -172,7 +195,6 @@ function Chat() {
     };
 
     const updateMessageHandler = async (messageId) => {
-        // Agar text bo'sh bo'lsa va file mavjud bo'lsa, textni o'chirish mumkin
         const currentMessage = messages.find(m => m.id === messageId);
 
         if (!editedText.trim() && !currentMessage?.file_url) {
@@ -219,7 +241,7 @@ function Chat() {
             );
 
             setMessages(messages.filter(msg => msg.id !== messageId));
-            setShowMessageMenu(null); // Menyu yopiladi
+            setShowMessageMenu(null);
             NotificationManager.success("Message deleted", "Success", 2000);
         } catch (error) {
             console.error("Error deleting message:", error);
@@ -293,8 +315,6 @@ function Chat() {
 
     const renderReadStatus = (msg, isOwn) => {
         if (!isOwn) return null;
-
-        // Faqat o'qilgan xabarlarda galochka ko'rsatish
         if (!msg.is_read) return null;
 
         return (
@@ -411,15 +431,22 @@ function Chat() {
                     </div>
                 </div>
                 <div className="headerRight">
-                    <button className="iconButton">
-                        <FiPhone />
-                    </button>
-                    <button className="iconButton">
-                        <FiVideo />
-                    </button>
-                    <button className="iconButton">
+                    {/* 👇 FAQAT 3 NUQTA TUGMASI */}
+                    <button
+                        className="iconButton header-menu-button"
+                        onClick={() => setShowHeaderMenu(!showHeaderMenu)}
+                    >
                         <FiMoreVertical />
                     </button>
+
+                    {/* 👇 HEADER MENYU */}
+                    {showHeaderMenu && (
+                        <HeaderMenu className="header-menu" ref={headerMenuRef}>
+                            <button onClick={handleDeleteChat} className="delete">
+                                <FiTrash2 size={16} /> Delete this chat
+                            </button>
+                        </HeaderMenu>
+                    )}
                 </div>
             </ChatHeader>
 
@@ -449,10 +476,8 @@ function Chat() {
                                         {renderMessageContent(msg, isOwn)}
                                         {isOwn && editingMessageId !== msg.id && (
                                             <MessageMenuButton
-                                                // 👈 Class nomi qo'shildi
                                                 className="message-menu-button"
                                                 onClick={(e) => {
-                                                    // 👈 Pop-up ni bosganda tashqaridagi yopishni oldini olish
                                                     e.stopPropagation();
                                                     setShowMessageMenu(showMessageMenu === msg.id ? null : msg.id);
                                                 }}
@@ -461,7 +486,6 @@ function Chat() {
                                             </MessageMenuButton>
                                         )}
                                         {showMessageMenu === msg.id && (
-                                            // 👈 Class nomi va ref qo'shildi
                                             <MessageMenu isOwn={isOwn} className="message-menu" ref={messageMenuRef}>
                                                 {msg.content && (
                                                     <button onClick={() => startEditMessage(msg)}>
@@ -484,7 +508,6 @@ function Chat() {
 
             <MessageInputContainer>
                 {showEmojiPicker && (
-                    // 👈 Ref qo'shildi
                     <EmojiPickerWrapper ref={emojiPickerRef}>
                         <EmojiPicker onEmojiClick={handleEmojiClick} width="100%" height="350px" />
                     </EmojiPickerWrapper>
@@ -674,6 +697,7 @@ const ChatHeader = styled.div`
     .headerRight {
         display: flex;
         gap: 8px;
+        position: relative; /* 👈 Menyu uchun */
     }
 
     .iconButton {
@@ -695,6 +719,48 @@ const ChatHeader = styled.div`
             color: white;
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+    }
+`;
+
+// 👇 YANGI: HEADER MENYU KOMPONENTI
+const HeaderMenu = styled.div`
+    position: absolute;
+    top: 50px;
+    right: 0;
+    background: white;
+    border: 1px solid #dbdbdb;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 999;
+    overflow: hidden;
+    min-width: 200px;
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 12px 16px;
+        border: none;
+        background: white;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        color: #262626;
+        transition: background 0.2s;
+        text-align: left;
+
+        &:hover {
+            background: #f5f5f5;
+        }
+
+        &.delete {
+            color: #ed4956;
+
+            &:hover {
+                background: #fee;
+            }
         }
     }
 `;
@@ -784,11 +850,9 @@ const Message = styled.div`
     max-width: 60%;
     padding: 10px 14px;
     border-radius: 20px;
-    /* 👈 MUHIM: Menyuni joylashtirish uchun */
     position: relative;
     animation: slideIn 0.3s ease;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    /* Z-index 10 yetarli, lekin xabar menyusidan past bo'lishi kerak */
     z-index: 10;
     background: ${props => props.isOwn
             ? 'linear-gradient(135deg, #C71585 0%, #FF1493 100%);'
@@ -864,8 +928,7 @@ const MessageMenuButton = styled.button`
     opacity: 0;
     transition: all 0.2s;
     color: white;
-    /* 👈 Z-index menyudan (999) past, xabardan (10) yuqori */
-    z-index: 50; 
+    z-index: 50;
 
     &:hover {
         background: rgba(0, 0, 0, 0.3);
@@ -875,22 +938,14 @@ const MessageMenuButton = styled.button`
 
 const MessageMenu = styled.div`
     position: absolute;
-    
-    /* 👈 ASOSIY TUZATISH: Menyu tepadan chiqishi uchun salbiy qiymat */
-    /* Taxminan menyu balandligi 30-40px. Shuning uchun -45px qulay */
-    top: -45px; 
-    
+    top: -45px;
     right: ${props => props.isOwn ? '0' : 'auto'};
     left: ${props => props.isOwn ? 'auto' : '0'};
-    
-    /* margin-top: 4px; qismini olib tashladim, chunki endi top yordamida joylashtiramiz */
-    
     background-color: white;
     border: 1px solid #ccc;
     border-radius: 8px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    /* 👈 MUHIM: Eng yuqori z-index, hamma narsani yopishi uchun */
-    z-index: 999; 
+    z-index: 999;
     overflow: hidden;
 
     button {
