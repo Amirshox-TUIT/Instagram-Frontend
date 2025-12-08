@@ -242,15 +242,14 @@ const Backdrop = styled.div`
 
 const ModalContainer = styled.div`
     position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    inset: 0;
+    margin: auto;
     width: 90vw;
     max-width: 1200px;
     height: 85vh;
     max-height: 800px;
     z-index: 3000;
-    animation: slideIn 0.3s ease-out forwards;
+
 
     @keyframes slideIn {
         from {
@@ -268,10 +267,6 @@ const ModalContainer = styled.div`
         height: 100vh;
         max-width: 100%;
         max-height: 100%;
-        top: 0;
-        left: 0;
-        transform: none;
-        border-radius: 0;
     }
 `;
 
